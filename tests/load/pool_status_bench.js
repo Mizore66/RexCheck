@@ -9,6 +9,9 @@
  *   ADDRESS    pool address that is fresh for the whole run
  *   NETWORK    default eth
  *   SCORE      expected fresh health_score
+ *   POOLS_JSON JSON array of {address, network, expect, score?} rotated
+ *              through the fresh load. expect "stale" and "unavailable"
+ *              are checked separately and are not fresh-load failures.
  */
 
 const BASE_URL = process.env.BASE_URL || "http://127.0.0.1:3000";
@@ -29,43 +32,50 @@ function percentile(sorted, p) {
   return sorted[Math.max(0, index)];
 }
 
-async function once(url) {
+function poolUrl(pool) {
+  return `${BASE_URL}/api/v1/mcp/pool_status?address=${encodeURIComponent(pool.address)}&network=${encodeURIComponent(pool.network)}`;
+}
+
+function accepts(body, response, error, pool) {
+  if (error || !response || response.status !== 200 || !body) return false;
+  if (body.pool_address !== pool.address || body.network !== pool.network) return false;
+  if (body.freshness !== pool.expect) return false;
+  if (pool.expect === "fresh") {
+    if (body.health_score == null) return false;
+    if (pool.score != null && body.health_score !== pool.score) return false;
+  }
+  return true;
+}
+
+async function once(pool) {
   const started = performance.now();
   let response;
   let body = null;
   let error = null;
   try {
-    response = await fetch(url, { headers: { Accept: "application/json" } });
+    response = await fetch(poolUrl(pool), { headers: { Accept: "application/json" } });
     body = await response.json();
   } catch (err) {
     error = err.message;
   }
-  const ms = performance.now() - started;
-  const failed = Boolean(error) || !response || response.status !== 200 || body?.freshness !== "fresh" || body?.pool_address !== ADDRESS || body?.network !== NETWORK || body?.health_score == null || (EXPECTED_SCORE != null && body.health_score !== EXPECTED_SCORE);
-  return { ms, failed, status: response?.status ?? 0, error, freshness: body?.freshness ?? null, score: body?.health_score ?? null };
+  const ended = performance.now();
+  return {
+    ms: ended - started,
+    started,
+    ended,
+    failed: !accepts(body, response, error, pool),
+    status: response?.status ?? 0,
+    error,
+    freshness: body?.freshness ?? null,
+    score: body?.health_score ?? null
+  };
 }
 
-async function runScenario(url, concurrency, requests) {
-  const samples = [];
-  let next = 0;
-  async function worker() {
-    while (true) {
-      const index = next;
-      next += 1;
-      if (index >= requests) return;
-      samples[index] = await once(url);
-    }
-  }
-  const started = performance.now();
-  await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  return { samples, elapsedMs: performance.now() - started };
-}
-
-function summarize(name, samples, warmup, elapsedMs) {
+function summarize(name, samples, warmup) {
   const measured = samples.filter(Boolean).slice(warmup);
   const latencies = measured.map((sample) => sample.ms).sort((a, b) => a - b);
   const failures = measured.filter((sample) => sample.failed).length;
-  const measuredElapsed = Math.max(elapsedMs - 0, 1);
+  const measuredElapsed = measured.length > 1 ? Math.max(measured[measured.length - 1].ended - measured[0].started, 1) : Math.max(measured[0]?.ms || 1, 1);
   return {
     scenario: name,
     requests: measured.length,
@@ -79,14 +89,60 @@ function summarize(name, samples, warmup, elapsedMs) {
   };
 }
 
+function configuredPools() {
+  if (!process.env.POOLS_JSON) {
+    return [{ address: ADDRESS, network: NETWORK, expect: "fresh", score: EXPECTED_SCORE }];
+  }
+  const parsed = JSON.parse(process.env.POOLS_JSON);
+  if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("POOLS_JSON must be a non-empty array");
+  return parsed.map((pool) => ({
+    address: pool.address,
+    network: pool.network,
+    expect: pool.expect || "fresh",
+    score: pool.score ?? null
+  }));
+}
+
+async function runScenario(pools, concurrency, requests) {
+  const samples = [];
+  let next = 0;
+  const rotating = pools.filter((pool) => pool.expect === "fresh");
+  if (rotating.length === 0) throw new Error("at least one fresh pool is required");
+  async function worker() {
+    while (true) {
+      const index = next;
+      next += 1;
+      if (index >= requests) return;
+      samples[index] = await once(rotating[index % rotating.length]);
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  return { samples };
+}
+
+async function checkOthers(pools) {
+  const checks = [];
+  for (const pool of pools.filter((item) => item.expect !== "fresh")) {
+    const sample = await once(pool);
+    checks.push({ address: pool.address, network: pool.network, expect: pool.expect, failed: sample.failed, freshness: sample.freshness, status: sample.status });
+    if (sample.failed) {
+      console.error(JSON.stringify({ failed_check: checks.at(-1) }, null, 2));
+      process.exit(1);
+    }
+  }
+  return checks;
+}
+
 async function main() {
   assertLocal(BASE_URL);
-  const url = `${BASE_URL}/api/v1/mcp/pool_status?address=${encodeURIComponent(ADDRESS)}&network=${encodeURIComponent(NETWORK)}`;
-  const smoke = await once(url);
+  const pools = configuredPools();
+  const fresh = pools.filter((pool) => pool.expect === "fresh");
+  const smoke = await once(fresh[0]);
   if (smoke.failed) {
-    console.error(JSON.stringify({ smoke, url }, null, 2));
+    console.error(JSON.stringify({ smoke, pool: fresh[0] }, null, 2));
     process.exit(1);
   }
+  const checks = await checkOthers(pools);
   const scenarios = [
     ["vu_1", 1, 40, 5],
     ["vu_5", 5, 80, 10],
@@ -94,9 +150,10 @@ async function main() {
   ];
   const results = [];
   for (const [name, concurrency, requests, warmup] of scenarios) {
-    const run = await runScenario(url, concurrency, requests);
-    const summary = summarize(name, run.samples, warmup, run.elapsedMs);
+    const run = await runScenario(pools, concurrency, requests);
+    const summary = summarize(name, run.samples, warmup);
     summary.concurrency = concurrency;
+    summary.rotated_pools = fresh.length;
     results.push(summary);
     if (summary.error_rate > 0) {
       console.error(JSON.stringify({ failed_scenario: summary }, null, 2));
@@ -105,9 +162,12 @@ async function main() {
   }
   const report = {
     revision: process.env.GIT_REVISION || null,
-    url,
-    address: ADDRESS,
-    network: NETWORK,
+    host: process.env.BENCH_HOST || null,
+    cpu: process.env.BENCH_CPU || null,
+    base_url: BASE_URL,
+    fresh_pools: fresh.map((pool) => ({ address: pool.address, network: pool.network })),
+    other_checks: checks,
+    warmup_excluded_from_throughput: true,
     scenarios: results,
   };
   console.log(JSON.stringify(report, null, 2));

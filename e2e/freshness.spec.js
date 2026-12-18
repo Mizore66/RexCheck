@@ -63,6 +63,17 @@ test("open page expires without a reload and recovers from a real update", async
   await page.clock.setSystemTime(new Date("2026-06-01T12:02:00Z"));
   await expect(ethRow.first()).toContainText("STALE");
   await expect(page.locator("[data-surface='heatmap'][data-pool-key='eth:" + address + "']")).toHaveAttribute("data-freshness", "stale");
+  const counted = await page.evaluate(() => {
+    const manifest = JSON.parse(document.getElementById("assessment-manifest").textContent);
+    return {
+      manifest: String(manifest.filter((row) => row.freshness === "stale").length),
+      shown: document.querySelector("[data-count='stale']").textContent,
+    };
+  });
+  expect(counted.shown).toBe(counted.manifest);
+  await page.locator("#tab-popular").click();
+  await expect(page.locator("[data-pool-key='eth:" + address + "'][data-testid='pool-popular']").first()).toContainText("STALE");
+  await page.locator("#tab-live").click();
   await page.screenshot({ path: path.join(shots, "stale.png") });
 
   const stale = await request.get(`/api/v1/mcp/pool_status?address=${address}&network=eth`);
@@ -92,6 +103,49 @@ test("open page expires without a reload and recovers from a real update", async
   await expect(ethRow.first()).toContainText("SAFE");
   const afterLate = await request.get(`/api/v1/mcp/pool_status?address=${address}&network=eth`);
   expect((await afterLate.json()).observed_at).toBe("2026-06-01T12:02:10Z");
+});
+
+test("token page goes partial, then none, then fresh without a reload", async ({ page }) => {
+  rails("script/e2e_stagger.rb");
+  await page.clock.install({ time: new Date("2026-06-01T12:01:59Z") });
+  await page.goto("/analyze?symbol=GOLD");
+  await expect(page.getByTestId("token-coverage")).toContainText("Partial coverage");
+  await expect(page.getByTestId("token-recommendation")).toContainText("TRADE WITH CAUTION");
+
+  const ethCard = page.locator("[data-testid='analyze-pool']").filter({ hasText: address }).filter({ hasText: "ETH" });
+  writeClock("2026-06-01T12:02:00Z");
+  await page.clock.setSystemTime(new Date("2026-06-01T12:02:00Z"));
+  await expect(ethCard.first()).toContainText("STALE");
+  await expect(page.getByTestId("token-coverage")).toContainText("1 of 3");
+  await expect(page.getByTestId("token-coverage")).toContainText("Partial coverage");
+
+  writeClock("2026-06-01T12:03:00Z");
+  await page.clock.setSystemTime(new Date("2026-06-01T12:03:00Z"));
+  await expect(page.getByTestId("token-coverage")).toContainText("No current assessment");
+  await expect(page.getByTestId("token-recommendation")).toHaveText("No current recommendation");
+
+  writeClock("2026-06-01T12:03:10Z");
+  rails("script/e2e_recover_all.rb");
+  await page.clock.setSystemTime(new Date("2026-06-01T12:03:10Z"));
+  await expect(page.getByTestId("token-coverage")).toContainText("3 of 3");
+  await expect(page.getByTestId("token-coverage")).not.toContainText("Partial");
+  await expect(page.getByTestId("token-recommendation")).toContainText("TRADE WITH CAUTION");
+});
+
+test("a missed broadcast is picked up when the page reconnects", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-06-01T12:02:00Z") });
+  writeClock("2026-06-01T12:02:00Z");
+  await page.routeWebSocket(/cable/, (socket) => socket.close());
+  await page.goto("/");
+  const ethRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  await expect(ethRow.first()).toContainText("STALE");
+  writeClock("2026-06-01T12:02:10Z");
+  rails("script/e2e_recover.rb");
+  await expect(ethRow.first()).toContainText("STALE");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.clock.setSystemTime(new Date("2026-06-01T12:02:10Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(ethRow.first()).toContainText("SAFE");
 });
 
 test("narrow viewport shows the same stale state as text", async ({ page }) => {

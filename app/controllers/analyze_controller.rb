@@ -1,13 +1,14 @@
 class AnalyzeController < ApplicationController
   def index
     symbol = params[:symbol]&.strip
+    @assessed_at = Time.current
 
     if symbol.present?
-      pools = Pool.by_token_symbol(symbol).includes(:latest_scan).to_a
-      if pools.empty?
+      @analyzed_pools = Pool.by_token_symbol(symbol).includes(:latest_scan).to_a
+      if @analyzed_pools.empty?
         @not_found = symbol.upcase
       else
-        @result = TokenAssessment.aggregate(pools, at: Time.current, symbol: symbol)
+        @result = TokenAssessment.aggregate(@analyzed_pools, at: @assessed_at, symbol: symbol)
       end
     end
 

@@ -26,5 +26,5 @@
     </p>
   </div>
 
-  <script type="application/json" id="assessment-manifest"><%= json_escape(stats[:manifest].to_json) %></script>
+  <script type="application/json" id="assessment-manifest"><%= raw json_escape(stats[:manifest].to_json) %></script>
 </div>

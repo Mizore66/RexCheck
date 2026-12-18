@@ -21,8 +21,14 @@ Rails assessment, ingestion, dashboard, API, worker, and MCP changes, plus tests
 - Development Action Cable uses Redis so a separate worker can reach the browser. Tests still use the test adapter.
 - The demo MCP sample is off unless `REXCHECK_MCP_DEMO=1`, and it has no trade recommendation.
 
+## Observed
+
+- Hosted CI on `freshness-assessment` passed at `53ef5f88` after the aiohttp cap and the `Net::HTTP` load-order fix: https://github.com/Mizore66/RexCheck/actions/runs/50249702232
+- The identity migration was rehearsed on throwaway databases with a synthetic representative copy (`script/rehearse_identity_migration.rb`). Shared addresses block rollback and the rows stay. A database that never shared an address rolls back without losing the legacy scan. Redis queue payloads are not touched. This is not a production dump.
+- Until this branch is released, describe the work as implemented. Do not describe it as shipped.
+
 ## Still needs a human
 
-- Review the identity migration on a copy of real data before production. Rollback cannot restore an address-only unique index after two networks share an address.
-- Re-run the benchmark on the hardware you want to talk about. The committed procedure is not itself a measurement.
-- A green GitHub Actions run has to be observed on the hosted workflow. A workflow file is not that run.
+- Landing `freshness-assessment` on `master`, and any production release, are separate decisions.
+- A production copy of real pool data was not available here. Rehearse the same migration script against an approved copy before production. Do not delete shared-address rows to force the old unique index back.
+- The benchmark procedure can be cited only for a run whose host, CPU, revision, rotating pools, stale check, and no-data check are recorded with it. The earlier Windows numbers were a single pool measured before the freshness commit. They are not a gain over that baseline. Dashboard eager loading of `latest_scan` predates this branch; the query checks show the reads stay bounded.

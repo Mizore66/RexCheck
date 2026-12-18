@@ -8,6 +8,8 @@ A pool is `(network_id, pool_address)`. Addresses are case-sensitive, which matt
 
 Rollback of that migration drops the composite unique index and restores the address-only index. If two networks already share an address, the down migration fails. Do not delete those rows to force it through. History is not merged.
 
+`bundle exec rails runner script/rehearse_identity_migration.rb` repeats that limit on throwaway databases: one where two networks share an address, and one where they do not. It also keeps a legacy scan with no observation time and a Redis payload that the migration does not read. The script is the rehearsal for a synthetic copy. Run it again on an approved copy of real data before production.
+
 ## Observation time
 
 GeckoTerminal pool payloads do not include an observation timestamp. `pool_created_at` is when the pool was created, not when we saw it. A successful fetch records:
