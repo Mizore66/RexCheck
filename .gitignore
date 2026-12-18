@@ -57,3 +57,12 @@ worker/.env
 
 # Ignore temp files
 tmp/pids/*
+
+# Verification artifacts
+/coverage/
+/test-results/
+/playwright-report/
+/tmp/playwright-results/
+/tmp/reviewer/
+/tmp/e2e_clock
+/tmp/benchmarks/

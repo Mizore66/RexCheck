@@ -2,8 +2,9 @@ module Api
   module V1
     module Mcp
       class TokenAnalysisController < ActionController::API
-        # GET /api/v1/mcp/token_analysis?symbol=ETH
-        # GET /api/v1/mcp/token_analysis?symbol=ETH&network=eth  (optional filter)
+        after_action :mark_uncacheable
+
+        # GET /api/v1/mcp/token_analysis?symbol=ETH&network=eth
         def show
           symbol = params[:symbol]&.strip
           network = params[:network]&.strip
@@ -16,98 +17,54 @@ module Api
 
           pools = Pool.by_token_symbol(symbol)
           pools = pools.by_network(network) if network.present?
-          pools = pools.includes(:latest_scan)
+          pools = pools.includes(:latest_scan).to_a
 
           if pools.empty?
             return render json: {
               symbol: symbol.upcase,
-              error: "No pools found for token #{symbol.upcase}",
-              hint: "Available tokens: #{available_token_symbols.join(', ')}"
+              network: network.presence,
+              match: "symbol_search",
+              error: "No pools found for token #{symbol.upcase}"
             }, status: :not_found
           end
 
-          pool_results = pools.map do |pool|
-            scan = pool.latest_scan
-            next unless scan
-
-            {
-              pool_address: pool.pool_address,
-              network: pool.network_id,
-              pair: pool.pair_label,
-              health_score: scan.health_score,
-              status: scan.status,
-              recommendation: scan.recommendation,
-              flags: scan.flags,
-              volume_usd: scan.volume_usd,
-              reserve_in_usd: scan.reserve_in_usd,
-              scanned_at: scan.scanned_at
-            }
-          end.compact
-
-          if pool_results.empty?
-            return render json: {
-              symbol: symbol.upcase,
-              error: "Pools found but no scan data available yet"
-            }, status: :not_found
-          end
-
-          scores = pool_results.map { |p| p[:health_score] }
-          avg_score = (scores.sum.to_f / scores.size).round
-          all_flags = pool_results.flat_map { |p| p[:flags] }.uniq.sort
-
-          overall_status = case avg_score
-                           when 80..100 then "SAFE"
-                           when 50..79  then "WARNING"
-                           else "DANGER"
-                           end
-
-          recommendation = case overall_status
-                           when "SAFE"    then "TRADE_WITH_CAUTION"
-                           when "WARNING" then "MONITOR_CLOSELY"
-                           when "DANGER"  then "DO_NOT_TRADE"
-                           end
-
-          render json: {
-            symbol: symbol.upcase,
-            pool_count: pool_results.size,
-            avg_health_score: avg_score,
-            min_health_score: scores.min,
-            max_health_score: scores.max,
-            overall_status: overall_status,
-            recommendation: recommendation,
-            flags: all_flags,
-            networks: pool_results.map { |p| p[:network] }.uniq.sort,
-            pools: pool_results.sort_by { |p| -p[:health_score] }
-          }
+          render json: TokenAssessment.aggregate(pools, at: Time.current, symbol: symbol, network: network)
         end
 
-        # GET /api/v1/mcp/list_tokens
+        # GET /api/v1/mcp/list_tokens?network=eth
         def list_tokens
-          symbols = available_token_symbols
-          token_rows = symbols.map do |sym|
-            pools = Pool.by_token_symbol(sym)
-            {
-              symbol: sym,
-              networks: pools.distinct.pluck(:network_id).compact.sort,
-              pool_count: pools.count
-            }
+          network = params[:network]&.strip
+          scope = Pool.all
+          scope = scope.by_network(network) if network.present?
+          pools = scope.select(:id, :network_id, :base_token_symbol, :quote_token_symbol).to_a
+
+          symbols = {}
+          pools.each do |pool|
+            [pool.base_token_symbol, pool.quote_token_symbol].each do |symbol|
+              next if symbol.blank?
+
+              row = (symbols[symbol] ||= { symbol: symbol, networks: [], pool_ids: {} })
+              row[:networks] << pool.network_id if pool.network_id.present? && !row[:networks].include?(pool.network_id)
+              row[:pool_ids][pool.id] = true
+            end
           end
 
+          tokens = symbols.values.map { |row|
+            { symbol: row[:symbol], networks: row[:networks].sort, pool_count: row[:pool_ids].size }
+          }.sort_by { |row| row[:symbol] }
+
           render json: {
-            token_count: token_rows.size,
-            tokens: token_rows.sort_by { |row| row[:symbol] }
+            token_count: tokens.size,
+            match: "symbol_search",
+            network: network.presence,
+            tokens: tokens
           }
         end
 
         private
 
-        def available_token_symbols
-          Pool.where.not(base_token_symbol: nil)
-              .pluck(:base_token_symbol, :quote_token_symbol)
-              .flatten
-              .uniq
-              .compact
-              .sort
+        def mark_uncacheable
+          response.headers["Cache-Control"] = "no-store"
         end
       end
     end

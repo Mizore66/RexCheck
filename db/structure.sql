@@ -1,7 +1,6 @@
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
-SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -49,9 +48,11 @@ CREATE TABLE public.pool_scans (
     pool_id uuid NOT NULL,
     volume_usd numeric(18,2),
     reserve_in_usd numeric(18,2),
-    health_score integer DEFAULT 0,
+    health_score integer,
     flags jsonb DEFAULT '[]'::jsonb,
     scanned_at timestamp(6) without time zone NOT NULL,
+    observed_at timestamp(6) without time zone,
+    observation_clock character varying,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
@@ -72,7 +73,9 @@ CREATE TABLE public.pools (
     latest_scan_id uuid,
     pool_name character varying,
     base_token_symbol character varying,
-    quote_token_symbol character varying
+    quote_token_symbol character varying,
+    last_refresh_error character varying,
+    last_refresh_failed_at timestamp(6) without time zone
 );
 
 
@@ -666,6 +669,13 @@ CREATE INDEX index_pool_scans_on_scanned_at ON public.pool_scans USING btree (sc
 
 
 --
+-- Name: index_pool_scans_on_observed_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_scans_on_observed_at ON public.pool_scans USING btree (observed_at);
+
+
+--
 -- Name: index_pools_on_base_token_symbol; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -683,7 +693,7 @@ CREATE INDEX index_pools_on_network_id ON public.pools USING btree (network_id);
 -- Name: index_pools_on_pool_address; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX index_pools_on_pool_address ON public.pools USING btree (pool_address);
+CREATE UNIQUE INDEX index_pools_on_network_id_and_pool_address ON public.pools USING btree (network_id, pool_address);
 
 
 --
@@ -945,6 +955,7 @@ ALTER TABLE ONLY public.solid_queue_scheduled_executions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260501000001'),
 ('20260428011505'),
 ('20260428000001'),
 ('20260427204924'),

@@ -72,6 +72,8 @@ body { background: #050505 !important; }
 .heatmap-danger  { background: rgba(244,63,94,0.4) !important; }
 .heatmap-danger:hover { background: rgba(244,63,94,0.6) !important; }
 .heatmap-empty   { background: rgba(255,255,255,0.03) !important; }
+.heatmap-stale   { background: rgba(148,163,184,0.45) !important; }
+.badge-stale     { background: rgba(148,163,184,0.12) !important; color: #cbd5e1 !important; border: 1px solid rgba(148,163,184,0.35) !important; }
 
 /* Icon containers */
 .icon-purple { background: rgba(139,92,246,0.1) !important; border: 1px solid rgba(139,92,246,0.2) !important; }

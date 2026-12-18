@@ -110,6 +110,8 @@
   .heatmap-danger  { background: rgba(244,63,94,0.4); }
   .heatmap-danger:hover { background: rgba(244,63,94,0.6); }
   .heatmap-empty   { background: rgba(255,255,255,0.03); }
+  .heatmap-stale   { background: rgba(148,163,184,0.45); }
+  .badge-stale     { background: rgba(148,163,184,0.12); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.35); }
 
   /* Icon containers */
   .icon-purple { background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); }

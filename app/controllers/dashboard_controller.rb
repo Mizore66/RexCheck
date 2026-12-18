@@ -1,8 +1,13 @@
 class DashboardController < ApplicationController
   def index
+    at = Time.current
+    @assessed_at = at
+
     @pools = Pool.includes(:latest_scan)
-                 .joins(:latest_scan)
-                 .order("pool_scans.scanned_at DESC")
+                 .order(Arel.sql(<<~SQL.squish))
+                   (SELECT observed_at FROM pool_scans WHERE pool_scans.id = pools.latest_scan_id) DESC NULLS LAST,
+                   pools.created_at DESC
+                 SQL
                  .limit(60)
 
     @popular_pools = Pool.includes(:latest_scan)
@@ -10,25 +15,13 @@ class DashboardController < ApplicationController
                          .order("pool_scans.reserve_in_usd DESC, pool_scans.volume_usd DESC")
                          .limit(24)
 
-    @network_tabs = Pool.joins(:latest_scan)
-                        .distinct
-                        .pluck(:network_id)
-                        .compact
-                        .sort
-
+    @network_tabs = Pool.joins(:latest_scan).distinct.pluck(:network_id).compact.sort
+    ranked = Pool.includes(:latest_scan).where(id: Pool.top_ids_per_network(12)).to_a
     @popular_pools_by_network = @network_tabs.index_with do |network|
-      Pool.includes(:latest_scan)
-          .joins(:latest_scan)
-          .where(network_id: network)
-          .order("pool_scans.reserve_in_usd DESC, pool_scans.volume_usd DESC")
-          .limit(12)
+      ranked.select { |pool| pool.network_id == network }
+            .sort_by { |pool| [-(pool.latest_scan&.reserve_in_usd || 0), -(pool.latest_scan&.volume_usd || 0)] }
     end
 
-    @stats = {
-      total_pools: Pool.count,
-      danger_count: PoolScan.where("scanned_at > ?", 24.hours.ago).danger.select(:pool_id).distinct.count,
-      warning_count: PoolScan.where("scanned_at > ?", 24.hours.ago).warning.select(:pool_id).distinct.count,
-      safe_count: PoolScan.where("scanned_at > ?", 24.hours.ago).safe.select(:pool_id).distinct.count
-    }
+    @stats = PoolAssessment.status_counts(at: at)
   end
 end

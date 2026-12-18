@@ -22,6 +22,7 @@ group :development, :test do
   gem "debug", platforms: %i[mri windows]
   gem "brakeman", require: false
   gem "rubocop-rails-omakase", require: false
+  gem "simplecov", require: false
 end
 
 group :development do

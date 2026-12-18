@@ -1,69 +1,68 @@
 class PoolScan < ApplicationRecord
   belongs_to :pool
 
+  attr_accessor :pointer_promoted
+
   validates :scanned_at, presence: true
   validates :health_score, numericality: { in: 0..100 }, allow_nil: true
 
-  scope :recent, -> { order(scanned_at: :desc) }
+  scope :recent, -> { order(observed_at: :desc, scanned_at: :desc) }
   scope :danger, -> { where("health_score < ?", 50) }
   scope :warning, -> { where(health_score: 50..79) }
   scope :safe, -> { where(health_score: 80..100) }
 
-  after_create_commit :update_pool_latest_scan
-  after_create_commit -> {
-    # Broadcast new row to the Live Pool Scanning table
-    broadcast_prepend_to "pools_grid",
-                         target: "pools_container",
-                         partial: "dashboard/pool_row",
-                         locals: { pool: pool, scan: self }
+  after_create :promote_latest_pointer
+  after_create_commit :broadcast_if_current
 
-    # Broadcast updated stats
-    stats = {
-      total_pools: Pool.count,
-      danger_count: PoolScan.where("scanned_at > ?", 24.hours.ago).danger.select(:pool_id).distinct.count,
-      warning_count: PoolScan.where("scanned_at > ?", 24.hours.ago).warning.select(:pool_id).distinct.count,
-      safe_count: PoolScan.where("scanned_at > ?", 24.hours.ago).safe.select(:pool_id).distinct.count
-    }
-    broadcast_replace_to "dashboard_stats",
-                         target: "dashboard_stats_container",
-                         partial: "dashboard/stats",
-                         locals: { stats: stats }
+  def self.band_status(score)
+    PoolAssessment.band_status(score)
+  end
 
-    # Broadcast telemetry log entry
-    status_label = status
-    color_class = case status_label
-                  when "SAFE" then "text-emerald-400"
-                  when "WARNING" then "text-amber-400"
-                  when "DANGER" then "text-rose-400"
-                  else "text-slate-500"
-                  end
-    timestamp = Time.current.strftime("%H:%M:%S")
-    Turbo::StreamsChannel.broadcast_append_to(
-      "telemetry_log",
-      target: "telemetry_log",
-      html: "<p><span class=\"text-slate-600\">[#{timestamp}]</span> <span class=\"#{color_class}\">#{status_label}</span> → #{pool.network_id.upcase} #{pool.pool_address.truncate(16)} score:<span class=\"text-white tabular-nums\">#{health_score}</span></p>"
-    )
-  }
+  def self.promote_latest!(pool, scan)
+    return false if scan.observed_at.blank?
+    return false unless PoolAssessment.acceptable_score?(scan.health_score)
+
+    sql = sanitize_sql_array([<<~SQL.squish, scan.id, Time.current, pool.id, scan.observed_at, scan.observed_at, scan.created_at, scan.observed_at, scan.created_at, scan.id])
+      UPDATE pools
+      SET latest_scan_id = ?, updated_at = ?
+      WHERE pools.id = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM pool_scans current_scan
+          WHERE current_scan.id = pools.latest_scan_id
+            AND (
+              current_scan.observed_at > ?
+              OR (current_scan.observed_at = ? AND current_scan.created_at > ?)
+              OR (
+                current_scan.observed_at = ?
+                AND current_scan.created_at = ?
+                AND current_scan.id::text > ?::text
+              )
+            )
+        )
+    SQL
+    connection.exec_update(sql, "PoolScan Promote Latest")
+    pool.reload
+    pool.latest_scan_id == scan.id
+  end
 
   def status
-    case health_score
-    when 80..100 then "SAFE"
-    when 50..79  then "WARNING"
-    else "DANGER"
-    end
+    self.class.band_status(health_score) || "UNKNOWN"
   end
 
   def recommendation
-    case status
-    when "SAFE"    then "TRADE_WITH_CAUTION"
-    when "WARNING" then "MONITOR_CLOSELY"
-    when "DANGER"  then "DO_NOT_TRADE"
-    end
+    PoolAssessment.recommendation_for(self.class.band_status(health_score))
   end
 
   private
 
-  def update_pool_latest_scan
-    pool.update_column(:latest_scan_id, id)
+  def promote_latest_pointer
+    self.pointer_promoted = self.class.promote_latest!(pool, self)
+  end
+
+  def broadcast_if_current
+    pool.reload
+    return unless pool.latest_scan_id == id
+
+    DashboardBroadcaster.pool_updated(pool)
   end
 end

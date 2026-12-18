@@ -12,7 +12,7 @@ rexcheck is a **two-part hybrid system**:
 
 | Component | Tech | Purpose |
 |-----------|------|---------|
-| **Ingestion Worker** | Python 3.12 + asyncio | Polls GeckoTerminal API, Bloom-filters duplicates, pushes to Redis |
+| **Ingestion Worker** | Python 3.12 + asyncio | Polls GeckoTerminal, stamps a fetch time, pushes observations to Redis |
 | **Intelligence Layer** | Rails 8 + Hotwire | Consumes from Redis, calculates Health Score, serves dashboard & MCP API |
 
 ```
@@ -44,6 +44,22 @@ docker compose run --rm web bundle exec rails db:prepare   # retry once if Postg
 # open http://localhost:3000
 ```
 
+## Current assessments
+
+An observation is current only until `expires_at`. After that, the dashboard, API, and MCP drop the score and the trade recommendation. A known pool with no valid observation shows **No data**. The same address on two networks is two pools.
+
+The default TTL is 180 seconds. See [docs/FRESHNESS.md](docs/FRESHNESS.md) for the JSON of every state, the refresh budget, and why the TTL is not longer.
+
+Local expiry demo, after Postgres, Redis, and `bin/setup`:
+
+```bash
+set REXCHECK_FRESHNESS_TTL_SECONDS=120
+bundle exec rails db:seed
+bundle exec rails server
+```
+
+Seeded rows include a fresh pool, a stale `STALE/USDC` pool, an unavailable pool, and the same USDC/WETH address on Ethereum and Base. With the 120 second TTL, a fresh row expires on the open page without a reload. A newer observation from the refresh job or a Rails runner restores it.
+
 ## API Endpoint
 
 ### `GET /api/v1/mcp/pool_status`
@@ -57,16 +73,9 @@ Query parameters:
 curl "http://localhost:3000/api/v1/mcp/pool_status?address=0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640&network=eth"
 ```
 
-**Response:**
-```json
-{
-  "pool_address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
-  "status": "SAFE",
-  "health_score": 100,
-  "recommendation": "TRADE_WITH_CAUTION",
-  "flags": []
-}
-```
+A fresh body still includes `status`, `health_score`, `recommendation`, and `flags`. It also includes `freshness`, `observed_at`, `expires_at`, `server_time`, and `network`. Stale and unavailable examples are in [docs/FRESHNESS.md](docs/FRESHNESS.md). Missing parameters return 400. An unknown pool returns 404. A known pool with no observation returns 200 and `freshness: "unavailable"`.
+
+Tests and the local benchmark are in [docs/TEST_PLAN.md](docs/TEST_PLAN.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Health Score Algorithm
 

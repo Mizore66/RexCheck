@@ -151,59 +151,81 @@ demo_pools = [
   },
 ]
 
-demo_pools.each do |data|
-  pool = Pool.find_or_create_by!(pool_address: data[:pool_address]) do |p|
-    p.network_id = data[:network_id]
-    p.base_token_address = data[:base_token_address]
-    p.quote_token_address = data[:quote_token_address]
-    p.base_token_symbol = data[:base_token_symbol]
-    p.quote_token_symbol = data[:quote_token_symbol]
-  end
+demo_pools << {
+  network_id: "base",
+  pool_address: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+  base_token_address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  quote_token_address: "0x4200000000000000000000000000000000000006",
+  base_token_symbol: "USDC",
+  quote_token_symbol: "WETH",
+  volume: 25_000,
+  reserve: 40_000,
+  age_hours: 48
+}
 
-  # Also update symbols if pool already existed without them
-  pool.update!(
+demo_pools << {
+  network_id: "eth",
+  pool_address: "0xstale0000000000000000000000000000000001",
+  base_token_address: "0xstalebase",
+  quote_token_address: "0xstalequote",
+  base_token_symbol: "STALE",
+  quote_token_symbol: "USDC",
+  volume: 10_000,
+  reserve: 80_000,
+  age_hours: 240,
+  observed_at: 1.hour.ago
+}
+
+demo_pools.each do |data|
+  pool = Pool.find_or_create_by_identity!(
+    network_id: data[:network_id],
+    pool_address: data[:pool_address],
+    pool_name: "#{data[:base_token_symbol]}/#{data[:quote_token_symbol]}",
+    base_token_address: data[:base_token_address],
+    quote_token_address: data[:quote_token_address],
     base_token_symbol: data[:base_token_symbol],
     quote_token_symbol: data[:quote_token_symbol]
   )
+  pool.update!(
+    base_token_symbol: data[:base_token_symbol],
+    quote_token_symbol: data[:quote_token_symbol],
+    pool_name: "#{data[:base_token_symbol]}/#{data[:quote_token_symbol]}"
+  )
 
-  pool_created_at = data[:age_hours].hours.ago
+  pool.update_column(:latest_scan_id, nil)
+  pool.pool_scans.where(observation_clock: "demo_seed").delete_all
 
   gecko_attrs = {
     reserve_in_usd: data[:reserve],
-    pool_created_at: pool_created_at,
-    volume_usd: {
-      h24: data[:volume].to_f,
-      h1: (data[:volume].to_f / 24.0)
-    },
-    # Neutral ratio when real token prices are unavailable (demo seed data)
+    pool_created_at: data[:age_hours].hours.ago,
+    volume_usd: { h24: data[:volume].to_f, h1: data[:volume].to_f / 24.0 },
     base_token_price_usd: 1.0,
     quote_token_price_usd: 1.0
   }
-
   result = RiskCalculator.new(attributes: gecko_attrs).call
-
-  pool.pool_scans.create!(
+  observed_at = (data[:observed_at] || Time.current).utc.change(usec: 0)
+  ObservationRecorder.record!(
+    pool: pool,
     volume_usd: data[:volume],
     reserve_in_usd: data[:reserve],
     health_score: result.health_score,
     flags: result.flags,
-    scanned_at: Time.current
+    observed_at: observed_at,
+    observation_clock: "demo_seed",
+    processed_at: Time.current
   )
 
   pair = "#{data[:base_token_symbol]}/#{data[:quote_token_symbol]}"
-  puts "  ✓ #{data[:network_id].upcase.ljust(12)} #{pair.ljust(12)} #{data[:pool_address][0..15]}... → Score: #{result.health_score} (#{result.status})"
+  puts "  seeded #{data[:network_id]} #{pair} #{data[:pool_address][0, 12]} score #{result.health_score}"
 end
 
-puts "\nSeeded #{demo_pools.size} pools with scans. Done!"
+Pool.find_or_create_by_identity!(
+  network_id: "solana",
+  pool_address: "UnavailablePool111111111111111111111111111",
+  pool_name: "Unavailable",
+  base_token_symbol: "NODATA",
+  quote_token_symbol: "USDC"
+)
+puts "  seeded unavailable pool with no observation"
 
-# Backfill latest_scan_id for any pools that were seeded before the FK column existed
-puts "Backfilling latest_scan_id..."
-backfilled = 0
-Pool.where(latest_scan_id: nil).find_each do |pool|
-  scan = pool.pool_scans.order(scanned_at: :desc).first
-  if scan
-    pool.update_column(:latest_scan_id, scan.id)
-    backfilled += 1
-  end
-end
-puts "  ✓ Backfilled #{backfilled} pool(s)" if backfilled > 0
+puts "Seed complete. Pools without observed_at stay unavailable and are not backfilled."

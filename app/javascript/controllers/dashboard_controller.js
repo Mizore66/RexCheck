@@ -22,6 +22,7 @@ export default class extends Controller {
       tab.classList.toggle("border-slate-800", !isActive)
       tab.classList.toggle("bg-slate-900/60", !isActive)
       tab.classList.toggle("text-slate-400", !isActive)
+      tab.setAttribute("aria-selected", isActive ? "true" : "false")
     })
   }
 

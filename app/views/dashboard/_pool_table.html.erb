@@ -1,8 +1,19 @@
 <% pools = local_assigns.fetch(:pools) %>
 <% container_id = local_assigns[:container_id] %>
+<% surface = local_assigns.fetch(:surface, "live") %>
 <% empty_message = local_assigns.fetch(:empty_message, "No pool data available yet.") %>
 
-<div class="overflow-x-auto">
+<div class="md:hidden space-y-3 p-4" data-testid="pool-cards-<%= surface %>">
+  <% if pools.any? %>
+    <% pools.each do |pool| %>
+      <%= render partial: "dashboard/pool_card", locals: { pool: pool, surface: surface } %>
+    <% end %>
+  <% else %>
+    <p class="text-slate-500 font-mono text-xs text-center py-8"><%= empty_message %></p>
+  <% end %>
+</div>
+
+<div class="hidden md:block overflow-x-auto">
   <table class="w-full">
     <thead>
       <tr class="border-b border-glass-light">
@@ -17,15 +28,12 @@
     <tbody id="<%= container_id if container_id.present? %>">
       <% if pools.any? %>
         <% pools.each do |pool| %>
-          <%= render partial: "dashboard/pool_row", locals: { pool: pool, scan: pool.latest_scan } %>
+          <%= render partial: "dashboard/pool_row", locals: { pool: pool, surface: surface } %>
         <% end %>
       <% else %>
-        <tr>
+        <tr data-empty-state="true">
           <td colspan="6" class="py-12 text-center">
-            <div class="flex flex-col items-center">
-              <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse mb-3"></div>
-              <p class="text-slate-600 font-mono label-xs"><%= empty_message %></p>
-            </div>
+            <p class="text-slate-600 font-mono label-xs"><%= empty_message %></p>
           </td>
         </tr>
       <% end %>

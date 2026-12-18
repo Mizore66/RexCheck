@@ -238,6 +238,33 @@ If tools do not appear, open Cursor MCP logs (`Output` -> `MCP Logs`) and check 
 
 ---
 
+## Freshness demo and tests
+
+Development Action Cable uses Redis. Start Redis before `rails server` if you want a background worker to update the browser. The test suite uses the in-process test adapter and does not schedule the pollers.
+
+```bash
+bundle exec rails db:prepare
+bundle exec rails db:seed
+set REXCHECK_FRESHNESS_TTL_SECONDS=120
+bundle exec rails server
+```
+
+On PowerShell, set the TTL with `$env:REXCHECK_FRESHNESS_TTL_SECONDS = "120"`.
+
+The migration `20260501000001` changes the pool unique index from address to `(network_id, pool_address)` and adds `observed_at`. Run it before seed. Rolling it back after two networks share an address will fail. See `docs/FRESHNESS.md`.
+
+```bash
+bundle exec rails test
+python -m pytest -q
+npm test --prefix mcp_server
+npx playwright test --retries=0
+node tests/load/pool_status_bench.js
+```
+
+Playwright's server command is `bash bin/e2e_server`. It uses database `rexcheck_e2e`, a 120 second TTL, and `tmp/e2e_clock`. That clock file is refused when `RAILS_ENV=production`.
+
+Queued messages from before this change have no `observed_at`. The consumer skips them instead of treating processing time as a fresh observation.
+
 ## Troubleshooting
 
 | Symptom | What to try |
