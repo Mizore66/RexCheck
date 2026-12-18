@@ -70,6 +70,8 @@ jobs:
         run: bundle exec rails db:test:prepare
       - name: Rails tests
         run: bundle exec rails test
+      - name: Identity migration rehearsal
+        run: bundle exec rails runner script/rehearse_identity_migration.rb
       - name: Freshness coverage
         run: bundle exec ruby script/check_freshness_coverage.rb
       - name: Python ingestion tests

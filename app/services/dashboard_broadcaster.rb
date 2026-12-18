@@ -31,6 +31,13 @@ class DashboardBroadcaster
     )
 
     Turbo::StreamsChannel.broadcast_replace_to(
+      "pools_grid",
+      target: "analyze-pool-#{pool.dom_token}",
+      partial: "analyze/pool_card",
+      locals: { pool: pool, assessment: assessment }
+    )
+
+    Turbo::StreamsChannel.broadcast_replace_to(
       "dashboard_stats",
       target: "dashboard_stats_container",
       partial: "dashboard/stats",

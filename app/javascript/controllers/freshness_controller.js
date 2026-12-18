@@ -63,6 +63,7 @@ export default class extends Controller {
       this.markStale(node)
     })
     this.recomputeCounts(now)
+    this.recomputeToken()
   }
 
   markStale(node) {
@@ -126,6 +127,79 @@ export default class extends Controller {
         el.textContent = String(value)
       })
     })
+  }
+
+  recomputeToken() {
+    const summary = this.element.querySelector("[data-token-summary]")
+    if (!summary) return
+    const cards = [...this.element.querySelectorAll("[data-token-pool]")]
+    const fresh = cards.filter((card) => card.dataset.freshness === "fresh")
+    const scores = fresh.map((card) => Number(card.dataset.healthScore)).filter((score) => Number.isFinite(score))
+    const eligible = scores.length
+    const total = cards.length
+    const anyStale = cards.some((card) => card.dataset.freshness === "stale")
+    let coverage = "none"
+    let freshness = "unavailable"
+    if (total > 0 && eligible === total) {
+      coverage = "complete"
+      freshness = "fresh"
+    } else if (eligible > 0) {
+      coverage = "partial"
+      freshness = "partial"
+    } else if (anyStale) {
+      freshness = "stale"
+    }
+
+    const average = eligible === 0 ? null : Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
+    const min = eligible === 0 ? null : Math.min(...scores)
+    const max = eligible === 0 ? null : Math.max(...scores)
+    let status = "NO DATA"
+    if (average != null && average >= 80) status = "SAFE"
+    else if (average != null && average >= 50) status = "WARNING"
+    else if (average != null) status = "DANGER"
+    else if (freshness === "stale") status = "STALE"
+
+    const recommendation = {
+      SAFE: "TRADE WITH CAUTION",
+      WARNING: "MONITOR CLOSELY",
+      DANGER: "DO NOT TRADE"
+    }[status] || "No current recommendation"
+
+    const networks = [...new Set(fresh.map((card) => card.dataset.network).filter(Boolean))].sort()
+    let coverageText = `${eligible} of ${total} pools are current.`
+    if (coverage === "partial") coverageText += " Partial coverage. Excluded pools are not in the average."
+    if (coverage === "none") coverageText += " No current assessment."
+    if (networks.length) coverageText += ` Current networks: ${networks.join(", ")}`
+
+    const flags = []
+    const seen = new Set()
+    fresh.forEach((card) => {
+      let parsed = []
+      try {
+        parsed = JSON.parse(card.dataset.flags || "[]")
+      } catch {
+        parsed = []
+      }
+      parsed.forEach((flag) => {
+        if (!seen.has(flag)) {
+          seen.add(flag)
+          flags.push(flag)
+        }
+      })
+    })
+
+    summary.dataset.freshness = freshness
+    summary.dataset.coverage = coverage
+    this.setField(summary, "status", status)
+    this.setField(summary, "coverage", coverageText)
+    this.setField(summary, "recommendation", recommendation)
+    this.setField(summary, "score", average == null ? "—" : String(average))
+    this.setField(summary, "range", `Range: ${min == null ? "—" : min}–${max == null ? "—" : max}`)
+    const flagNode = summary.querySelector("[data-field='flags']")
+    if (flagNode) {
+      flagNode.textContent = flags.join(" ")
+      flagNode.classList.toggle("hidden", flags.length === 0)
+    }
   }
 
   guardStream(event) {
