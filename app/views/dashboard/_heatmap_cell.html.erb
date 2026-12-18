@@ -1,0 +1,20 @@
+<% assessment = local_assigns[:assessment] || assessment_for(pool) %>
+<div id="heatmap-<%= pool.dom_token %>"
+     class="heatmap-cell <%= heatmap_cell_class(assessment) %> relative"
+     data-pool-key="<%= pool.identity_key %>"
+     data-observed-at="<%= PoolAssessment.iso(assessment.observed_at) %>"
+     data-expires-at="<%= PoolAssessment.iso(assessment.expires_at) %>"
+     data-freshness="<%= assessment.freshness %>"
+     data-surface="heatmap"
+     data-testid="heatmap-cell">
+  <span class="sr-only"><%= pool.network_id %> <%= pool.pool_address %> <%= current_status_label(assessment) %></span>
+  <div class="heatmap-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-56 p-2 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-50 pointer-events-none">
+    <div class="text-xs font-bold text-white mb-1 truncate"><%= pool.pool_name.presence || "Unknown Pool" %></div>
+    <div class="flex justify-between text-xs font-mono gap-2">
+      <span class="text-slate-500"><%= pool.network_id %></span>
+      <span data-field="status"><%= current_status_label(assessment) %></span>
+      <span data-field="score" class="text-white"><%= current_score_label(assessment) %></span>
+    </div>
+    <p data-field="note" class="text-[10px] text-slate-400 mt-1"><%= freshness_note(assessment) %></p>
+  </div>
+</div>

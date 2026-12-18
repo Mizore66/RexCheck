@@ -1,15 +1,17 @@
-<div id="dashboard" data-controller="dashboard">
+<div id="dashboard"
+     data-controller="dashboard freshness"
+     data-server-time="<%= @assessed_at.utc.iso8601 %>">
   <!-- Header -->
   <div class="mb-6">
     <div class="flex items-center justify-between">
       <div>
         <h2 class="text-2xl font-bold text-white tracking-tight">DexGuard Command Center</h2>
-        <p class="text-sm text-slate-500 mt-1">Real-time threat intelligence across all monitored networks</p>
+        <p class="text-sm text-slate-500 mt-1">A row stays current only until its expiry time. Stale and missing observations are not assessments.</p>
       </div>
       <div class="flex items-center gap-3">
         <div class="glass-card flex items-center gap-2 px-3 py-1.5" style="border-radius: 12px;">
-          <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
-          <span class="text-emerald-400 font-mono label-xs">SENTINEL ACTIVE</span>
+          <div class="w-2 h-2 bg-slate-400 rounded-full"></div>
+          <span class="text-slate-300 font-mono label-xs">EXPIRES ON A CLOCK</span>
         </div>
       </div>
     </div>
@@ -26,34 +28,20 @@
     <div>
       <div class="glass-card p-5 h-full">
         <div class="flex items-center justify-between mb-4">
-          <span class="text-slate-500 uppercase tracking-widest label-xs">Real-Time Threat Heatmap</span>
+          <span class="text-slate-500 uppercase tracking-widest label-xs">Assessment heatmap</span>
           <div class="flex items-center gap-3 font-mono text-slate-600 label-xxs">
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm dot-green"></span> Safe</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm dot-amber"></span> Warning</span>
             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm dot-red"></span> Danger</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm heatmap-stale"></span> Stale</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm heatmap-empty"></span> No data</span>
           </div>
         </div>
 
         <!-- Heatmap Grid -->
-        <div class="heatmap-grid">
+        <div class="heatmap-grid" data-testid="heatmap">
           <% @pools.first(60).each do |pool| %>
-            <%
-              scan = pool.latest_scan
-              sc = scan&.health_score || 0
-              cell_class = if sc >= 80 then "heatmap-safe"
-                           elsif sc >= 50 then "heatmap-warning"
-                           else "heatmap-danger"
-                           end
-            %>
-            <div class="heatmap-cell <%= cell_class %> relative">
-              <div class="heatmap-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-48 p-2 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-50 pointer-events-none">
-                <div class="text-xs font-bold text-white mb-1 truncate"><%= pool.pool_name.presence || "Unknown Pool" %></div>
-                <div class="flex justify-between text-xs font-mono">
-                  <span class="text-slate-500"><%= pool.network_id.upcase %></span>
-                  <span class="<%= cell_class == 'heatmap-safe' ? 'text-emerald-400' : (cell_class == 'heatmap-warning' ? 'text-amber-400' : 'text-rose-400') %> font-bold"><%= sc %></span>
-                </div>
-              </div>
-            </div>
+            <%= render partial: "dashboard/heatmap_cell", locals: { pool: pool } %>
           <% end %>
           <% (60 - [@pools.size, 60].min).times do %>
             <div class="heatmap-cell heatmap-empty"></div>
@@ -84,6 +72,10 @@
 
         <div class="flex flex-wrap gap-2" role="tablist" aria-label="Pool explorer views">
           <button type="button"
+                  id="tab-live"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="panel-live"
                   class="px-3 py-1.5 rounded-full border border-emerald-800/60 bg-emerald-900/20 text-emerald-300 font-mono label-xs"
                   data-dashboard-target="tab"
                   data-dashboard-tab-param="live"
@@ -91,6 +83,10 @@
             Live Pool Data
           </button>
           <button type="button"
+                  id="tab-popular"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="panel-popular"
                   class="px-3 py-1.5 rounded-full border border-slate-800 bg-slate-900/60 text-slate-400 font-mono label-xs hover:text-slate-200"
                   data-dashboard-target="tab"
                   data-dashboard-tab-param="popular"
@@ -99,6 +95,10 @@
           </button>
           <% @network_tabs.each do |network| %>
             <button type="button"
+                    id="tab-network-<%= network.parameterize %>"
+                    role="tab"
+                    aria-selected="false"
+                    aria-controls="panel-network-<%= network.parameterize %>"
                     class="px-3 py-1.5 rounded-full border border-slate-800 bg-slate-900/60 text-slate-400 font-mono label-xs hover:text-slate-200"
                     data-dashboard-target="tab"
                     data-dashboard-tab-param="network-<%= network.parameterize %>"
@@ -110,7 +110,7 @@
       </div>
     </div>
 
-    <div data-dashboard-target="panel" data-dashboard-panel-id="live">
+    <div id="panel-live" role="tabpanel" aria-labelledby="tab-live" data-dashboard-target="panel" data-dashboard-panel-id="live">
       <div class="p-4 border-b border-glass-light flex items-center justify-between">
         <div>
           <span class="text-slate-500 uppercase tracking-widest label-xs">Live Pool Data</span>
@@ -119,10 +119,10 @@
         <span class="font-mono text-slate-600 label-xxs"><%= @pools.size %> pools</span>
       </div>
       <%= turbo_stream_from "pools_grid" %>
-      <%= render partial: "dashboard/pool_table", locals: { pools: @pools, container_id: "pools_container", empty_message: "Waiting for pool data..." } %>
+      <%= render partial: "dashboard/pool_table", locals: { pools: @pools, container_id: "pools_container", surface: "live", empty_message: "Waiting for pool data..." } %>
     </div>
 
-    <div class="hidden" data-dashboard-target="panel" data-dashboard-panel-id="popular">
+    <div id="panel-popular" role="tabpanel" aria-labelledby="tab-popular" class="hidden" data-dashboard-target="panel" data-dashboard-panel-id="popular">
       <div class="p-4 border-b border-glass-light flex items-center justify-between">
         <div>
           <span class="text-slate-500 uppercase tracking-widest label-xs">Most Popular Pools</span>
@@ -130,12 +130,12 @@
         </div>
         <span class="font-mono text-slate-600 label-xxs"><%= @popular_pools.size %> pools</span>
       </div>
-      <%= render partial: "dashboard/pool_table", locals: { pools: @popular_pools, container_id: nil, empty_message: "No popular pools available yet." } %>
+      <%= render partial: "dashboard/pool_table", locals: { pools: @popular_pools, container_id: nil, surface: "popular", empty_message: "No popular pools available yet." } %>
     </div>
 
     <% @network_tabs.each do |network| %>
       <% network_pools = @popular_pools_by_network.fetch(network, []) %>
-      <div class="hidden" data-dashboard-target="panel" data-dashboard-panel-id="network-<%= network.parameterize %>">
+      <div id="panel-network-<%= network.parameterize %>" role="tabpanel" aria-labelledby="tab-network-<%= network.parameterize %>" class="hidden" data-dashboard-target="panel" data-dashboard-panel-id="network-<%= network.parameterize %>">
         <div class="p-4 border-b border-glass-light flex items-center justify-between">
           <div>
             <span class="text-slate-500 uppercase tracking-widest label-xs"><%= network.upcase %> Popular Pools</span>
@@ -143,7 +143,7 @@
           </div>
           <span class="font-mono text-slate-600 label-xxs"><%= network_pools.size %> pools</span>
         </div>
-        <%= render partial: "dashboard/pool_table", locals: { pools: network_pools, container_id: nil, empty_message: "No #{network.upcase} pools available yet." } %>
+        <%= render partial: "dashboard/pool_table", locals: { pools: network_pools, container_id: nil, surface: "network", empty_message: "No #{network.upcase} pools available yet." } %>
       </div>
     <% end %>
   </div>

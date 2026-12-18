@@ -1,519 +1,247 @@
 /**
  * RexCheck MCP Server
  *
- * A Model Context Protocol (MCP) server that exposes DeFi pool health analysis
- * as callable tools for AI agents (Claude Desktop, OpenClaw, etc.)
- *
- * Transport: stdio (standard for Claude Desktop integration)
- *
- * Usage:
- *   node index.js
- *
- * Environment variables:
- *   RAILS_API_URL  — Base URL of the Rails app (default: http://localhost:3000)
+ * Transport: stdio. Tools read the Rails assessment API.
+ * When Rails is unreachable, the server reports unavailable. It does not invent
+ * a fresh recommendation. Static sample output exists only when
+ * REXCHECK_MCP_DEMO=1, and that sample is labelled and non-actionable.
  */
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
-// ---------------------------------------------------------------------------
-// Config
-// ---------------------------------------------------------------------------
-const RAILS_API_URL = process.env.RAILS_API_URL ?? "http://localhost:3000";
-
-// ---------------------------------------------------------------------------
-// Static fallback dataset (used when Rails is unreachable)
-// Mirrors the seed data so the agent always gets a useful response.
-// ---------------------------------------------------------------------------
-const STATIC_TOKENS = {
-  WETH: {
-    symbol: "WETH",
-    pool_count: 2,
-    avg_health_score: 52,
-    min_health_score: 20,
-    max_health_score: 85,
-    overall_status: "WARNING",
-    recommendation: "MONITOR_CLOSELY",
-    flags: ["critical_low_liquidity", "unseasoned_pool"],
-    networks: ["base", "optimism"],
-    pools: [
-      {
-        pool_address: "0xcDAC0d6c6C59727a65F871236188350531885C43",
-        network: "base",
-        pair: "WETH/USDC",
-        health_score: 20,
-        status: "DANGER",
-        recommendation: "DO_NOT_TRADE",
-        flags: ["critical_low_liquidity", "unseasoned_pool"],
-        volume_usd: 3200,
-        reserve_in_usd: 5000,
-      },
-      {
-        pool_address: "0x68F5C0A2DE713a54991E01858Fd27a3832401849",
-        network: "optimism",
-        pair: "WETH/USDC",
-        health_score: 85,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 750000,
-        reserve_in_usd: 18000000,
-      },
-    ],
-  },
-  ETH: {
-    symbol: "ETH",
-    pool_count: 1,
-    avg_health_score: 100,
-    min_health_score: 100,
-    max_health_score: 100,
-    overall_status: "SAFE",
-    recommendation: "TRADE_WITH_CAUTION",
-    flags: [],
-    networks: ["eth"],
-    pools: [
-      {
-        pool_address: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
-        network: "eth",
-        pair: "USDC/WETH",
-        health_score: 100,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 2500000,
-        reserve_in_usd: 150000000,
-      },
-    ],
-  },
-  SOL: {
-    symbol: "SOL",
-    pool_count: 2,
-    avg_health_score: 100,
-    min_health_score: 100,
-    max_health_score: 100,
-    overall_status: "SAFE",
-    recommendation: "TRADE_WITH_CAUTION",
-    flags: [],
-    networks: ["solana"],
-    pools: [
-      {
-        pool_address: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm",
-        network: "solana",
-        pair: "SOL/USDC",
-        health_score: 100,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 12000000,
-        reserve_in_usd: 80000000,
-      },
-      {
-        pool_address: "9W959DqEETiGZocYWCQPaJ6sBmUzgfxXfqGeTEdp3aQP",
-        network: "solana",
-        pair: "SOL/WBTC",
-        health_score: 100,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 980000,
-        reserve_in_usd: 6200000,
-      },
-    ],
-  },
-  WBTC: {
-    symbol: "WBTC",
-    pool_count: 2,
-    avg_health_score: 55,
-    min_health_score: 70,
-    max_health_score: 100,
-    overall_status: "WARNING",
-    recommendation: "MONITOR_CLOSELY",
-    flags: ["wash_trading_suspected"],
-    networks: ["arbitrum", "eth"],
-    pools: [
-      {
-        pool_address: "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
-        network: "arbitrum",
-        pair: "WBTC/USDC",
-        health_score: 70,
-        status: "WARNING",
-        recommendation: "MONITOR_CLOSELY",
-        flags: ["wash_trading_suspected"],
-        volume_usd: 15000000,
-        reserve_in_usd: 200000,
-      },
-      {
-        pool_address: "0xcbcdf9626bc03e24f779434178a73a0b4bad62ed",
-        network: "eth",
-        pair: "WBTC/WETH",
-        health_score: 100,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 8000000,
-        reserve_in_usd: 320000000,
-      },
-    ],
-  },
-  USDC: {
-    symbol: "USDC",
-    pool_count: 3,
-    avg_health_score: 90,
-    min_health_score: 70,
-    max_health_score: 100,
-    overall_status: "SAFE",
-    recommendation: "TRADE_WITH_CAUTION",
-    flags: [],
-    networks: ["eth", "solana", "arbitrum"],
-    pools: [
-      {
-        pool_address: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
-        network: "eth",
-        pair: "USDC/WETH",
-        health_score: 100,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 2500000,
-        reserve_in_usd: 150000000,
-      },
-      {
-        pool_address: "7qbRF6YsyGuLUVs6Y1q64bdVrfe4ZcUUz1JRdoVNUJnm",
-        network: "solana",
-        pair: "SOL/USDC",
-        health_score: 100,
-        status: "SAFE",
-        recommendation: "TRADE_WITH_CAUTION",
-        flags: [],
-        volume_usd: 12000000,
-        reserve_in_usd: 80000000,
-      },
-      {
-        pool_address: "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
-        network: "arbitrum",
-        pair: "WBTC/USDC",
-        health_score: 70,
-        status: "WARNING",
-        recommendation: "MONITOR_CLOSELY",
-        flags: ["wash_trading_suspected"],
-        volume_usd: 15000000,
-        reserve_in_usd: 200000,
-      },
-    ],
-  },
+const DEMO_POOL = {
+  demo: true,
+  freshness: "unavailable",
+  label: "DEMO SAMPLE — not a live assessment",
+  pool_address: "0xdemo000000000000000000000000000000000001",
+  network: "eth",
+  status: "UNKNOWN",
+  health_score: null,
+  recommendation: null,
+  flags: [],
+  observed_at: null,
+  expires_at: null,
 };
 
-const STATIC_POOLS = {
-  "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640": {
-    pool_address: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
-    status: "SAFE",
-    health_score: 100,
-    recommendation: "TRADE_WITH_CAUTION",
-    flags: [],
-  },
-  "0xcDAC0d6c6C59727a65F871236188350531885C43": {
-    pool_address: "0xcDAC0d6c6C59727a65F871236188350531885C43",
-    status: "DANGER",
-    health_score: 20,
-    recommendation: "DO_NOT_TRADE",
-    flags: ["critical_low_liquidity", "unseasoned_pool"],
-  },
-  "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443": {
-    pool_address: "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443",
-    status: "WARNING",
-    health_score: 70,
-    recommendation: "MONITOR_CLOSELY",
-    flags: ["wash_trading_suspected"],
-  },
+const DEMO_TOKEN = {
+  demo: true,
+  freshness: "unavailable",
+  label: "DEMO SAMPLE — not a live assessment",
+  symbol: "DEMO",
+  match: "symbol_search",
+  pool_count: 1,
+  eligible_count: 0,
+  excluded_count: 1,
+  coverage: "none",
+  avg_health_score: null,
+  min_health_score: null,
+  max_health_score: null,
+  overall_status: "UNKNOWN",
+  recommendation: null,
+  flags: [],
+  networks: [],
+  pools: [
+    {
+      pool_address: DEMO_POOL.pool_address,
+      network: "eth",
+      pair: "DEMO/USDC",
+      freshness: "unavailable",
+      health_score: null,
+      status: "UNKNOWN",
+      recommendation: null,
+      flags: [],
+    },
+  ],
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-async function fetchRails(path) {
-  const url = `${RAILS_API_URL}${path}`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      return { ok: false, status: res.status, data: body };
-    }
-    return { ok: true, data: await res.json() };
-  } catch (err) {
-    clearTimeout(timeout);
-    return { ok: false, error: err.message };
-  }
+export function formatRecommendation(value) {
+  if (typeof value !== "string" || value.length === 0) return "none";
+  return value.replace(/_/g, " ");
 }
 
-function formatAnalysis(data) {
-  const poolLines = data.pools
-    .map(
-      (p) =>
-        `  • ${p.pair ?? p.pool_address} [${p.network.toUpperCase()}] — Score: ${p.health_score} (${p.status})${p.flags.length ? " — Flags: " + p.flags.join(", ") : ""}`
-    )
+export function formatPoolStatus(data) {
+  const score = data.health_score == null ? "n/a" : `${data.health_score}/100`;
+  const flags = Array.isArray(data.flags) ? data.flags : [];
+  const lines = [
+    data.demo ? "DEMO SAMPLE — not a live assessment" : null,
+    `Pool: ${data.pool_address ?? "unknown"}`,
+    `Network: ${data.network ?? "unknown"}`,
+    `Freshness: ${data.freshness ?? "unavailable"}`,
+    `Status: ${data.status ?? "UNKNOWN"}  |  Health Score: ${score}`,
+    `Recommendation: ${formatRecommendation(data.recommendation)}`,
+    flags.length ? `Flags: ${flags.join(", ")}` : null,
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function formatAnalysis(data) {
+  const pools = Array.isArray(data.pools) ? data.pools : [];
+  const flags = Array.isArray(data.flags) ? data.flags : [];
+  const networks = Array.isArray(data.networks) ? data.networks : [];
+  const poolLines = pools
+    .map((pool) => {
+      const poolFlags = Array.isArray(pool.flags) ? pool.flags : [];
+      const score = pool.health_score == null ? "n/a" : pool.health_score;
+      return `  • ${pool.pair ?? pool.pool_address} [${String(pool.network ?? "").toUpperCase()}] — Freshness: ${pool.freshness ?? "unavailable"} — Score: ${score} (${pool.status ?? "UNKNOWN"})${poolFlags.length ? " — Flags: " + poolFlags.join(", ") : ""}`;
+    })
     .join("\n");
 
-  return (
-    `Token: ${data.symbol}\n` +
-    `Overall Status: ${data.overall_status}  |  Avg Health Score: ${data.avg_health_score}/100\n` +
-    `Recommendation: ${data.recommendation.replace(/_/g, " ")}\n` +
-    `Networks: ${data.networks.join(", ")}\n` +
-    `Pools (${data.pool_count}):\n${poolLines}` +
-    (data.flags.length ? `\nRisk Flags: ${data.flags.join(", ")}` : "")
-  );
+  return [
+    data.demo ? "DEMO SAMPLE — not a live assessment" : null,
+    `Token: ${data.symbol ?? "unknown"}`,
+    `Freshness: ${data.freshness ?? "unavailable"}  |  Coverage: ${data.coverage ?? "none"}`,
+    `Eligible: ${data.eligible_count ?? 0}  Excluded: ${data.excluded_count ?? 0}  Pools: ${data.pool_count ?? pools.length}`,
+    `Overall Status: ${data.overall_status ?? "UNKNOWN"}  |  Avg Health Score: ${data.avg_health_score ?? "n/a"}`,
+    `Recommendation: ${formatRecommendation(data.recommendation)}`,
+    `Networks: ${networks.join(", ") || "none"}`,
+    poolLines ? `Pools:\n${poolLines}` : "Pools: none",
+    flags.length ? `Risk Flags: ${flags.join(", ")}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
-function formatPoolStatus(data) {
-  return (
-    `Pool: ${data.pool_address}\n` +
-    `Status: ${data.status}  |  Health Score: ${data.health_score}/100\n` +
-    `Recommendation: ${data.recommendation.replace(/_/g, " ")}` +
-    (data.flags.length ? `\nFlags: ${data.flags.join(", ")}` : "")
-  );
+function toolResult(text, data, isError = false) {
+  return {
+    isError,
+    content: [
+      { type: "text", text },
+      { type: "text", text: JSON.stringify(data, null, 2) },
+    ],
+  };
 }
 
-// ---------------------------------------------------------------------------
-// MCP Server
-// ---------------------------------------------------------------------------
+function unavailable(detail) {
+  const data = {
+    freshness: "unavailable",
+    demo: false,
+    status: "UNKNOWN",
+    health_score: null,
+    recommendation: null,
+    flags: [],
+    error: detail,
+  };
+  return toolResult("Rails is unreachable. No current assessment is available.", data, true);
+}
 
-const server = new McpServer({
-  name: "rexcheck",
-  version: "1.0.0",
-});
+export function createMcpServer({ fetchImpl, env = process.env } = {}) {
+  const railsApiUrl = env.RAILS_API_URL ?? "http://localhost:3000";
+  const demoMode = env.REXCHECK_MCP_DEMO === "1";
 
-// Tool 1: analyze_token
-server.tool(
-  "analyze_token",
-  "Analyze the DeFi risk profile of a cryptocurrency token. Returns aggregated health scores, risk flags, and pool breakdown across all tracked networks.",
-  {
-    symbol: z
-      .string()
-      .min(1)
-      .max(20)
-      .describe("Token symbol, e.g. ETH, SOL, USDC, WBTC, WETH, UNI, LINK"),
-    network: z
-      .string()
-      .optional()
-      .describe(
-        "Optional: filter by network (eth, solana, base, arbitrum, polygon_pos, bsc, avalanche, optimism)"
-      ),
-  },
-  async ({ symbol, network }) => {
-    const query = new URLSearchParams({ symbol });
-    if (network) query.set("network", network);
-
-    const result = await fetchRails(
-      `/api/v1/mcp/token_analysis?${query.toString()}`
-    );
-
-    if (result.ok) {
-      return {
-        content: [
-          {
-            type: "text",
-            text: formatAnalysis(result.data),
-          },
-          {
-            type: "text",
-            text: JSON.stringify(result.data, null, 2),
-          },
-        ],
-      };
+  async function fetchRails(path) {
+    if (fetchImpl) return fetchImpl(path);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(`${railsApiUrl}${path}`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return { ok: false, status: res.status, data };
+      return { ok: true, status: res.status, data };
+    } catch (err) {
+      return { ok: false, error: err.name === "AbortError" ? "timeout" : err.message };
+    } finally {
+      clearTimeout(timeout);
     }
-
-    // Fallback to static data
-    const sym = symbol.toUpperCase();
-    const staticData = STATIC_TOKENS[sym];
-
-    if (staticData) {
-      const filtered = network
-        ? {
-            ...staticData,
-            pools: staticData.pools.filter((p) => p.network === network),
-          }
-        : staticData;
-
-      return {
-        content: [
-          {
-            type: "text",
-            text:
-              "[Using cached sample data — Rails not reachable]\n\n" +
-              formatAnalysis(filtered),
-          },
-          { type: "text", text: JSON.stringify(filtered, null, 2) },
-        ],
-      };
-    }
-
-    return {
-      content: [
-        {
-          type: "text",
-          text: `No data found for token ${symbol.toUpperCase()}. Tracked tokens: ${Object.keys(STATIC_TOKENS).join(", ")}`,
-        },
-      ],
-      isError: true,
-    };
   }
-);
 
-// Tool 2: get_pool_status
-server.tool(
-  "get_pool_status",
-  "Get the health status and risk score for a specific liquidity pool by its contract address and network.",
-  {
-    address: z
-      .string()
-      .min(10)
-      .describe("Pool contract address (e.g. 0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640)"),
-    network: z
-      .string()
-      .min(2)
-      .describe(
-        "Network identifier: eth, solana, base, arbitrum, polygon_pos, bsc, avalanche, optimism"
-      ),
-  },
-  async ({ address, network }) => {
-    const query = new URLSearchParams({ address, network });
-    const result = await fetchRails(
-      `/api/v1/mcp/pool_status?${query.toString()}`
-    );
+  const server = new McpServer({ name: "rexcheck", version: "1.1.0" });
 
-    if (result.ok) {
-      return {
-        content: [
-          { type: "text", text: formatPoolStatus(result.data) },
-          { type: "text", text: JSON.stringify(result.data, null, 2) },
-        ],
-      };
+  server.tool(
+    "analyze_token",
+    "Analyze pools matching a token symbol. The symbol is a search term, not a unique asset id. Only fresh pools support a current recommendation.",
+    {
+      symbol: z.string().min(1).max(20),
+      network: z.string().optional(),
+    },
+    async ({ symbol, network }) => {
+      const query = new URLSearchParams({ symbol });
+      if (network) query.set("network", network);
+      const result = await fetchRails(`/api/v1/mcp/token_analysis?${query.toString()}`);
+      if (result.ok) return toolResult(formatAnalysis(result.data), result.data);
+      if (result.status === 400 || result.status === 404) {
+        return toolResult(result.data?.error ?? "Request failed", result.data ?? { error: "request_failed" }, true);
+      }
+      if (demoMode) {
+        const sample = { ...DEMO_TOKEN, symbol: symbol.toUpperCase() };
+        return toolResult(formatAnalysis(sample), sample);
+      }
+      return unavailable(result.error ?? "rails_unreachable");
     }
+  );
 
-    // Fallback
-    const staticPool = STATIC_POOLS[address.toLowerCase()] ?? STATIC_POOLS[address];
-    if (staticPool) {
-      return {
-        content: [
-          {
-            type: "text",
-            text:
-              "[Using cached sample data — Rails not reachable]\n\n" +
-              formatPoolStatus(staticPool),
-          },
-          { type: "text", text: JSON.stringify(staticPool, null, 2) },
-        ],
-      };
+  server.tool(
+    "get_pool_status",
+    "Get the current assessment for one pool identified by address and network.",
+    {
+      address: z.string().min(10),
+      network: z.string().min(2),
+    },
+    async ({ address, network }) => {
+      const query = new URLSearchParams({ address, network });
+      const result = await fetchRails(`/api/v1/mcp/pool_status?${query.toString()}`);
+      if (result.ok) return toolResult(formatPoolStatus(result.data), result.data);
+      if (result.status === 400 || result.status === 404) {
+        return toolResult(result.data?.error ?? "Request failed", { ...result.data, network, pool_address: address }, true);
+      }
+      if (demoMode) {
+        const sample = { ...DEMO_POOL, pool_address: address, network };
+        return toolResult(formatPoolStatus(sample), sample);
+      }
+      return unavailable(result.error ?? "rails_unreachable");
     }
+  );
 
-    return {
-      content: [
-        {
-          type: "text",
-          text: result.data?.error ?? `Pool not found: ${address} on ${network}`,
-        },
-      ],
-      isError: true,
-    };
-  }
-);
-
-// Tool 3: list_tokens
-server.tool(
-  "list_tokens",
-  "List all cryptocurrency tokens currently tracked by RexCheck with their monitoring status.",
-  {},
-  async () => {
-    const staticList = [
-      { symbol: "WETH", networks: ["base", "optimism"], note: "Wrapped Ether" },
-      { symbol: "ETH",  networks: ["eth"],              note: "Ethereum (as USDC/WETH pair)" },
-      { symbol: "USDC", networks: ["eth", "solana", "arbitrum", "base", "polygon_pos", "avalanche", "optimism"], note: "USD Coin" },
-      { symbol: "SOL",  networks: ["solana"],            note: "Solana" },
-      { symbol: "WBTC", networks: ["eth", "arbitrum"],   note: "Wrapped Bitcoin" },
-      { symbol: "UNI",  networks: ["eth"],               note: "Uniswap governance token" },
-      { symbol: "LINK", networks: ["eth"],               note: "Chainlink" },
-      { symbol: "MATIC",networks: ["polygon_pos"],       note: "Polygon" },
-      { symbol: "BNB",  networks: ["bsc"],               note: "BNB Chain" },
-      { symbol: "AVAX", networks: ["avalanche"],         note: "Avalanche" },
-      { symbol: "BUSD", networks: ["bsc"],               note: "Binance USD" },
-    ];
-
-    // Prefer live list from Rails.
-    const liveResult = await fetchRails("/api/v1/mcp/list_tokens");
-    if (liveResult.ok && Array.isArray(liveResult.data?.tokens)) {
-      const lines = liveResult.data.tokens
-        .map((t) => `  • ${String(t.symbol).padEnd(6)} — Pools: ${t.pool_count} [${(t.networks ?? []).join(", ")}]`)
-        .join("\n");
-
-      return {
-        content: [
-          {
-            type: "text",
-            text:
-              `Tracked tokens (${liveResult.data.token_count}) — Rails connected:\n` +
-              lines +
-              `\n\nTo analyze any token, use the analyze_token tool with its symbol.`,
-          },
-          {
-            type: "text",
-            text: JSON.stringify(liveResult.data, null, 2),
-          },
-        ],
-      };
+  server.tool(
+    "list_tokens",
+    "List token symbols currently stored by RexCheck. Symbols are search terms.",
+    { network: z.string().optional() },
+    async ({ network } = {}) => {
+      const query = network ? `?network=${encodeURIComponent(network)}` : "";
+      const result = await fetchRails(`/api/v1/mcp/list_tokens${query}`);
+      if (result.ok && Array.isArray(result.data?.tokens)) {
+        const lines = result.data.tokens
+          .map((token) => `  • ${String(token.symbol).padEnd(6)} — Pools: ${token.pool_count} [${(token.networks ?? []).join(", ")}]`)
+          .join("\n");
+        return toolResult(`Tracked symbols (${result.data.token_count}) — symbol search, not asset ids:\n${lines}`, result.data);
+      }
+      if (demoMode) {
+        const sample = { demo: true, freshness: "unavailable", label: "DEMO SAMPLE — not a live assessment", token_count: 1, tokens: [{ symbol: "DEMO", networks: ["eth"], pool_count: 0 }] };
+        return toolResult("DEMO SAMPLE — not a live assessment\n  • DEMO", sample);
+      }
+      return unavailable(result.error ?? "rails_unreachable");
     }
+  );
 
-    const lines = staticList
-      .map((t) => `  • ${t.symbol.padEnd(6)} — ${t.note} [${t.networks.join(", ")}]`)
-      .join("\n");
+  server.tool(
+    "ping",
+    "Check MCP and Rails reachability. Offline does not imply a tradable assessment.",
+    {},
+    async () => {
+      const check = await fetchRails("/up");
+      const data = {
+        mcp: "up",
+        rails: check.ok ? "reachable" : "unreachable",
+        freshness: check.ok ? null : "unavailable",
+        recommendation: null,
+      };
+      const text = check.ok
+        ? "rexcheck MCP is running. Rails backend is reachable."
+        : "rexcheck MCP is running. Rails backend is unreachable. No current assessment is available.";
+      return toolResult(text, data, !check.ok);
+    }
+  );
 
-    return {
-      content: [
-        {
-          type: "text",
-          text:
-            `Tracked tokens (${staticList.length}) — cached list:\n` +
-            lines +
-            `\n\nTo analyze any token, use the analyze_token tool with its symbol.`,
-        },
-        {
-          type: "text",
-          text: JSON.stringify({ token_count: staticList.length, tokens: staticList }, null, 2),
-        },
-      ],
-    };
-  }
-);
+  return server;
+}
 
-// Tool 4: ping
-server.tool(
-  "ping",
-  "Quick health check for MCP connectivity and Rails backend reachability.",
-  {},
-  async () => {
-    const check = await fetchRails("/up");
-    return {
-      content: [
-        {
-          type: "text",
-          text: check.ok
-            ? "rexcheck MCP is running. Rails backend is reachable."
-            : "rexcheck MCP is running. Rails backend is currently unreachable (fallback data may be used).",
-        },
-      ],
-    };
-  }
-);
-
-// ---------------------------------------------------------------------------
-// Start
-// ---------------------------------------------------------------------------
-
-const transport = new StdioServerTransport();
-await server.connect(transport);
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isDirectRun) {
+  const server = createMcpServer();
+  await server.connect(new StdioServerTransport());
+}

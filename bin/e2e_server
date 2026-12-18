@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export RAILS_ENV=development
+export REXCHECK_E2E_CLOCK=1
+export REXCHECK_FRESHNESS_TTL_SECONDS=120
+export DATABASE_NAME="${DATABASE_NAME:-rexcheck_e2e}"
+export PORT="${PORT:-3100}"
+export SECRET_KEY_BASE="${SECRET_KEY_BASE:-e2e_secret_key_base_not_for_production}"
+mkdir -p tmp
+printf '%s\n' '2026-06-01T12:01:59Z' > tmp/e2e_clock
+bundle exec rails db:prepare
+exec bundle exec rails server -b 127.0.0.1 -p "$PORT"

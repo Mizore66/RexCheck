@@ -8,11 +8,11 @@ default: &default
 
 development:
   <<: *default
-  database: rexcheck_development
+  database: <%= ENV.fetch("DATABASE_NAME", "rexcheck_development") %>
 
 test:
   <<: *default
-  database: rexcheck_test
+  database: <%= ENV.fetch("DATABASE_NAME", "rexcheck_test") %>
 
 production:
   <<: *default

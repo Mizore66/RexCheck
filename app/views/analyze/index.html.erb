@@ -39,8 +39,15 @@
 
   <% if @result %>
     <%
-      status = @result[:overall_status]
-      score  = @result[:avg_health_score]
+      current = @result[:freshness] == "fresh" || @result[:freshness] == "partial"
+      status = if current
+                 @result[:overall_status]
+               elsif @result[:freshness] == "stale"
+                 "STALE"
+               else
+                 "NO DATA"
+               end
+      score  = current ? @result[:avg_health_score] : "—"
 
       score_color = case status
       when "SAFE"    then "text-emerald-400"
@@ -72,15 +79,16 @@
             <h3 class="text-3xl font-bold font-mono text-slate-100"><%= @result[:symbol] %></h3>
             <span class="px-2.5 py-1 text-xs font-bold uppercase rounded border <%= badge_classes %>"><%= status %></span>
           </div>
-          <p class="text-sm text-slate-400 mb-4">
-            Found across <span class="text-slate-200 font-medium"><%= @result[:pool_count] %> pool<%= @result[:pool_count] == 1 ? "" : "s" %></span>
-            on <span class="text-slate-200 font-medium"><%= @result[:networks].join(", ") %></span>
+          <p class="text-sm text-slate-400 mb-4" data-testid="token-coverage">
+            <%= @result[:eligible_count] %> of <%= @result[:pool_count] %> pools are current.
+            <% if @result[:coverage] == "partial" %>Partial coverage. Excluded pools are not in the average.<% end %>
+            <% if @result[:coverage] == "none" %>No current assessment.<% end %>
+            <% if @result[:networks].any? %>
+              Current networks: <span class="text-slate-200 font-medium"><%= @result[:networks].join(", ") %></span>
+            <% end %>
           </p>
           <div class="inline-flex items-center gap-2 px-3 py-2 bg-slate-800/50 rounded-lg border border-slate-700/50 w-fit">
-            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span class="text-sm font-mono text-slate-300"><%= @result[:recommendation].gsub("_", " ") %></span>
+            <span class="text-sm font-mono text-slate-300" data-testid="token-recommendation"><%= @result[:recommendation].present? ? @result[:recommendation].tr("_", " ") : "No current recommendation" %></span>
           </div>
         </div>
 
@@ -88,12 +96,12 @@
         <div class="text-right">
           <p class="text-[10px] text-slate-500 uppercase tracking-wider mb-1 font-mono">Avg Health Score</p>
           <p class="text-7xl font-bold font-mono tabular-nums <%= score_color %>"><%= score %></p>
-          <p class="text-xs text-slate-600 font-mono mt-1">Range: <%= @result[:min_health_score] %>–<%= @result[:max_health_score] %></p>
+          <p class="text-xs text-slate-600 font-mono mt-1">Range: <%= @result[:min_health_score] || "—" %>–<%= @result[:max_health_score] || "—" %></p>
         </div>
       </div>
 
       <!-- Flags -->
-      <% if @result[:flags].any? %>
+      <% if @result[:flags].present? %>
         <div class="mt-5 pt-5 border-t border-slate-800/50">
           <p class="text-[10px] text-slate-500 uppercase tracking-wider mb-2 font-mono">Risk Flags</p>
           <div class="flex flex-wrap gap-2">
@@ -120,9 +128,10 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <% @result[:pools].each do |pool| %>
+        <% @result[:pools].each do |pool| %>
         <%
-          ps = pool[:status]
+          pool_current = pool[:freshness] == "fresh"
+          ps = pool_current ? pool[:status] : (pool[:freshness] == "stale" ? "STALE" : "NO DATA")
           ps_badge = case ps
           when "SAFE"    then "bg-emerald-900/30 border-emerald-800 text-emerald-400"
           when "WARNING" then "bg-amber-900/30 border-amber-800 text-amber-400"
@@ -150,7 +159,7 @@
               <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded border <%= ps_badge %>"><%= ps %></span>
               <span class="text-xs text-slate-500 font-mono"><%= pool[:network].upcase %></span>
             </div>
-            <span class="text-4xl font-bold font-mono tabular-nums <%= ps_score_color %>"><%= pool[:health_score] %></span>
+            <span class="text-4xl font-bold font-mono tabular-nums <%= ps_score_color %>"><%= pool_current ? pool[:health_score] : "—" %></span>
           </div>
 
           <div class="mb-3">
@@ -166,15 +175,15 @@
           <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-800/50 mb-3">
             <div>
               <p class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">Volume (24h)</p>
-              <p class="font-mono text-sm text-slate-300">$<%= number_with_delimiter(pool[:volume_usd]&.round(0)) %></p>
+              <p class="font-mono text-sm text-slate-300"><%= pool_current ? "$#{number_with_delimiter(pool[:volume_usd].to_f.round(0))}" : "—" %></p>
             </div>
             <div>
               <p class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">Liquidity</p>
-              <p class="font-mono text-sm text-slate-300">$<%= number_with_delimiter(pool[:reserve_in_usd]&.round(0)) %></p>
+              <p class="font-mono text-sm text-slate-300"><%= pool_current ? "$#{number_with_delimiter(pool[:reserve_in_usd].to_f.round(0))}" : "—" %></p>
             </div>
           </div>
 
-          <% if pool[:flags].any? %>
+          <% if pool_current && pool[:flags].any? %>
             <div class="flex flex-wrap gap-1 pt-2 border-t border-slate-800/50">
               <% pool[:flags].each do |flag| %>
                 <%
@@ -191,7 +200,13 @@
           <% end %>
 
           <div class="mt-3 pt-3 border-t border-slate-800/50">
-            <p class="text-[10px] text-slate-600 font-mono">Scanned: <%= time_ago_in_words(pool[:scanned_at]) %> ago</p>
+            <p class="text-[10px] text-slate-600 font-mono">
+              <%= pool[:freshness] == "fresh" ? "Current" : (pool[:freshness] == "stale" ? "Stale — not a current assessment" : "No data") %>
+              <% if pool[:observed_at] %>· observed <%= pool[:observed_at] %><% end %>
+            </p>
+            <% if pool[:historical] %>
+              <p class="text-[10px] text-slate-500 font-mono">Historical last valid score <%= pool[:historical][:health_score] %> — not current</p>
+            <% end %>
           </div>
         </div>
       <% end %>

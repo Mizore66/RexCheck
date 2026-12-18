@@ -2,103 +2,110 @@ class PoolIngestionJob < ApplicationJob
   queue_as :default
 
   REDIS_QUEUE_KEY = "rexcheck:raw_pools"
+  class_attribute :redis_pool, instance_accessor: false
 
   def perform
-    REDIS_POOL.with do |redis|
-      # Process up to 200 raw pool payloads per job run to keep up with ingestion
+    self.class.queue_redis.with do |redis|
       processed_count = 0
       200.times do
         raw = redis.lpop(REDIS_QUEUE_KEY)
         break unless raw
 
-        payload = JSON.parse(raw, symbolize_names: true)
-        process_pool(payload)
+        begin
+          payload = JSON.parse(raw, symbolize_names: true)
+          process_pool(payload)
+        rescue JSON::ParserError => e
+          AssessmentLog.emit("observation_rejected", reason: "invalid_json", detail: e.message)
+        rescue StandardError => e
+          AssessmentLog.emit("observation_rejected", reason: "processing_error", detail: e.class.name)
+        end
         processed_count += 1
-      rescue JSON::ParserError => e
-        Rails.logger.error("[PoolIngestionJob] Invalid JSON: #{e.message}")
-        next
       end
 
-      # If we hit the limit, re-enqueue immediately to process the rest
-      if processed_count == 200 && redis.llen(REDIS_QUEUE_KEY) > 0
+      if processed_count == 200 && redis.llen(REDIS_QUEUE_KEY).positive?
         PoolIngestionJob.perform_later
       end
     end
   end
 
+  def self.queue_redis
+    redis_pool || REDIS_POOL
+  end
+
   private
 
   def process_pool(payload)
-    attrs = payload[:attributes] || payload
-    pool_address = attrs[:address] || attrs[:pool_address]
+    attrs = payload[:attributes].is_a?(Hash) ? payload[:attributes].deep_symbolize_keys : {}
+    if attrs[:reserve_in_usd].nil? && !payload[:reserve_in_usd].nil?
+      attrs = attrs.merge(reserve_in_usd: payload[:reserve_in_usd], volume_usd: payload[:volume_usd] || attrs[:volume_usd])
+    end
+
+    pool_address = attrs[:address].presence || payload[:pool_address].presence
     network_id = extract_network(payload)
-
-    return unless pool_address.present? && network_id.present?
-
-    pool_name = attrs[:name] || payload[:pool_name] || "Unknown Pool"
-
-    pool = Pool.find_or_create_by!(pool_address: pool_address) do |p|
-      p.network_id = network_id
-      p.pool_name = pool_name
-      p.base_token_address = dig_token_address(attrs, :base_token)
-      p.quote_token_address = dig_token_address(attrs, :quote_token)
+    unless pool_address.present? && network_id.present?
+      AssessmentLog.emit("observation_rejected", reason: "missing_identity")
+      return
     end
 
-    if pool.pool_name.blank? || pool.pool_name == "Unknown Pool"
-      pool.update!(pool_name: pool_name) if pool_name != "Unknown Pool"
+    validation = ObservationValidator.validate(
+      attrs,
+      observed_at: payload[:observed_at],
+      observation_clock: payload[:observation_clock],
+      at: Time.current
+    )
+    unless validation.ok
+      AssessmentLog.emit(
+        "observation_rejected",
+        reason: validation.error,
+        network_id: network_id,
+        pool_address: pool_address
+      )
+      return
     end
 
-    volume_usd = attrs.dig(:volume_usd, :h24).to_f || attrs[:volume_usd].to_f
-    reserve_in_usd = attrs[:reserve_in_usd].to_f
-
-    # Throttling and Change Detection
-    last_scan = pool.latest_scan
-    if last_scan.present?
-      # If data is identical and last scan was recent (< 2 mins), skip
-      # We allow small differences to trigger a new scan for accuracy
-      if (last_scan.volume_usd.to_f == volume_usd) &&
-         (last_scan.reserve_in_usd.to_f == reserve_in_usd) &&
-         (last_scan.scanned_at > 2.minutes.ago)
-        return
-      end
+    result = score_attributes(attrs)
+    unless result
+      AssessmentLog.emit("observation_rejected", reason: "scoring_failure", network_id: network_id, pool_address: pool_address)
+      return
     end
 
-    pool_created_at = attrs[:pool_created_at] || attrs[:created_at]
+    pool = Pool.find_or_create_by_identity!(
+      network_id: network_id,
+      pool_address: pool_address,
+      pool_name: attrs[:name] || payload[:pool_name] || "Unknown Pool",
+      base_token_address: dig_token_address(attrs, :base_token),
+      quote_token_address: dig_token_address(attrs, :quote_token)
+    )
 
-    # Pass full GeckoTerminal attributes so DexGuardFeatureBuilder can align
-    # with the ML training schema (h1 volume, token prices, mint time, etc.).
-    result = RiskCalculator.new(
-      attributes: attrs,
-      reserve_in_usd: reserve_in_usd,
-      volume_usd: volume_usd,
-      pool_created_at: pool_created_at
-    ).call
-
-    pool.pool_scans.create!(
-      volume_usd: volume_usd,
-      reserve_in_usd: reserve_in_usd,
+    ObservationRecorder.record!(
+      pool: pool,
+      volume_usd: validation.volume_usd,
+      reserve_in_usd: validation.reserve_in_usd,
       health_score: result.health_score,
       flags: result.flags,
-      scanned_at: Time.current
+      observed_at: validation.observed_at,
+      observation_clock: validation.observation_clock,
+      processed_at: Time.current
     )
+  end
 
-    Rails.logger.info(
-      "[PoolIngestionJob] Processed #{pool_address} on #{network_id} — " \
-      "Score: #{result.health_score} (#{result.status})"
-    )
-  rescue ActiveRecord::RecordInvalid => e
-    Rails.logger.error("[PoolIngestionJob] DB error for #{pool_address}: #{e.message}")
+  def score_attributes(attrs)
+    result = RiskCalculator.new(attributes: attrs).call
+    return nil unless PoolAssessment.acceptable_score?(result.health_score)
+
+    result
+  rescue StandardError => e
+    AssessmentLog.emit("observation_rejected", reason: "scoring_failure", detail: e.class.name)
+    nil
   end
 
   def extract_network(payload)
-    # GeckoTerminal API returns network in relationships or as a top-level field
-    payload.dig(:relationships, :network, :data, :id) ||
-      payload[:network_id] ||
-      payload[:network]
+    payload.dig(:relationships, :network, :data, :id).presence ||
+      payload[:network_id].presence ||
+      payload[:network].presence
   end
 
   def dig_token_address(attrs, token_key)
-    attrs.dig(token_key, :address) ||
-      attrs[:"#{token_key}_address"]
+    attrs.dig(token_key, :address) || attrs[:"#{token_key}_address"]
   end
 end

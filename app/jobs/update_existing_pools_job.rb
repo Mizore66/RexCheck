@@ -1,65 +1,108 @@
-require 'net/http'
-require 'json'
-
 class UpdateExistingPoolsJob < ApplicationJob
   queue_as :default
 
-  # To respect GeckoTerminal rate limits (30 req/min), we process a small batch each turn.
+  # Ten requests per minute stays inside the public GeckoTerminal budget.
+  # Five slots always revisit the newest pools. The other five rotate older pools.
+  # Pools beyond that capacity age out of the freshness TTL instead of the TTL growing.
   BATCH_SIZE = 10
+  MAX_ATTEMPTS = 2
+
+  class_attribute :client, instance_accessor: false
 
   def perform
-    # Priority: Refresh the latest 5 pools to ensure "nearly 0" discrepancy for new tokens
-    latest_pools = Pool.order(created_at: :desc).limit(5)
-    
-    # Background: Rotate through older pools to keep them updated
-    batch_oldest = BATCH_SIZE - latest_pools.count
-    oldest_pools = Pool
-      .left_outer_joins(:latest_scan)
-      .where.not(id: latest_pools.pluck(:id))
-      .order(Arel.sql("pool_scans.scanned_at ASC NULLS FIRST"))
-      .limit(batch_oldest > 0 ? batch_oldest : 0)
+    latest_pools = Pool.order(created_at: :desc).limit(5).to_a
+    remaining = BATCH_SIZE - latest_pools.size
+    oldest_pools = if remaining.positive?
+      Pool.left_outer_joins(:latest_scan)
+          .where.not(id: latest_pools.map(&:id))
+          .order(Arel.sql("pool_scans.observed_at ASC NULLS FIRST, pool_scans.scanned_at ASC NULLS FIRST"))
+          .limit(remaining)
+          .to_a
+    else
+      []
+    end
 
-    pools_to_update = latest_pools + oldest_pools
-
-    pools_to_update.each do |pool|
+    (latest_pools + oldest_pools).each do |pool|
       fetch_and_update_pool(pool)
-      # Give it a tiny sleep to be super safe within the same job about limits
-      sleep 1
+      delay = ENV.fetch("REXCHECK_REFRESH_DELAY_SECONDS", "1").to_f
+      sleep(delay) if delay.positive?
     end
   end
 
   private
 
   def fetch_and_update_pool(pool)
-    network = pool.network_id || 'eth' # fallback but should be populated
-    url = URI("https://api.geckoterminal.com/api/v2/networks/#{network}/pools/#{pool.pool_address}")
-    
-    response = Net::HTTP.get_response(url)
-    if response.is_a?(Net::HTTPSuccess)
-      data = JSON.parse(response.body, symbolize_names: true)
-      attrs = data.dig(:data, :attributes)
-      return unless attrs
+    attempt = 0
+    result = nil
+    loop do
+      attempt += 1
+      result = fetch_client.fetch_pool(network: pool.network_id, address: pool.pool_address)
+      break unless result.error == "http_429" && attempt < MAX_ATTEMPTS
 
-      volume_usd = attrs.dig(:volume_usd, :h24)&.to_f || 0.0
-      reserve_in_usd = attrs[:reserve_in_usd]&.to_f || 0.0
-      pool_created_at = attrs[:pool_created_at] || pool.created_at
+      sleep(result.retry_after.to_i)
+    end
 
-      result = RiskCalculator.new(attributes: attrs).call
+    unless result.ok
+      mark_failure(pool, result.error || "refresh_failed")
+      return
+    end
 
-      # Create new scan
-      pool.pool_scans.create!(
-        volume_usd: volume_usd,
-        reserve_in_usd: reserve_in_usd,
-        health_score: result.health_score,
-        flags: result.flags,
-        scanned_at: Time.current
-      )
-      
-      Rails.logger.info("[UpdateExistingPoolsJob] Updated #{pool.pool_address} - Score: #{result.health_score}")
-    else
-      Rails.logger.warn("[UpdateExistingPoolsJob] Failed to fetch #{url}: #{response.code}")
+    validation = ObservationValidator.validate(
+      result.attributes,
+      observed_at: result.observed_at,
+      observation_clock: "rails_fetch",
+      at: Time.current
+    )
+    unless validation.ok
+      mark_failure(pool, validation.error)
+      return
+    end
+
+    scored = score_attributes(result.attributes)
+    unless scored
+      mark_failure(pool, "scoring_failure")
+      return
+    end
+
+    outcome = ObservationRecorder.record!(
+      pool: pool,
+      volume_usd: validation.volume_usd,
+      reserve_in_usd: validation.reserve_in_usd,
+      health_score: scored.health_score,
+      flags: scored.flags,
+      observed_at: validation.observed_at,
+      observation_clock: "rails_fetch",
+      processed_at: Time.current
+    )
+    if outcome.status == :replay
+      pool.update!(last_refresh_error: nil, last_refresh_failed_at: nil)
     end
   rescue StandardError => e
-    Rails.logger.error("[UpdateExistingPoolsJob] Error processing pool #{pool.pool_address}: #{e.message}")
+    mark_failure(pool, "refresh_failed")
+    AssessmentLog.emit("refresh_failed", reason: e.class.name, network_id: pool.network_id, pool_address: pool.pool_address)
+  end
+
+  def fetch_client
+    self.class.client || GeckoTerminalClient.new
+  end
+
+  def score_attributes(attrs)
+    result = RiskCalculator.new(attributes: attrs).call
+    return nil unless PoolAssessment.acceptable_score?(result.health_score)
+
+    result
+  rescue StandardError
+    nil
+  end
+
+  def mark_failure(pool, error)
+    pool.update!(last_refresh_error: error, last_refresh_failed_at: Time.current)
+    AssessmentLog.emit(
+      "refresh_failed",
+      reason: error,
+      network_id: pool.network_id,
+      pool_address: pool.pool_address,
+      observed_at: PoolAssessment.iso(pool.latest_scan&.observed_at)
+    )
   end
 end

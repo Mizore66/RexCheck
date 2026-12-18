@@ -1,9 +1,10 @@
 """
 rexcheck Ingestion Worker
 =========================
-Continuously polls the GeckoTerminal API for new pools across configured networks,
-applies a Bloom filter to reject duplicates, and pushes raw JSON payloads of new
-pools into the Redis queue `rexcheck:raw_pools` for the Rails backend to consume.
+Continuously polls the GeckoTerminal API for pools and pushes observations to
+the Redis queue `rexcheck:raw_pools`. Unchanged volume is not treated as a
+duplicate. Only the same observation event is replay-suppressed, and only
+after a successful queue write.
 
 Usage:
     python ingestion_worker.py
@@ -30,8 +31,12 @@ from typing import Any
 import aiohttp
 import redis
 from dotenv import load_dotenv
-import hashlib
-from pybloom_live import ScalableBloomFilter
+from observation import (
+    REDIS_QUEUE_KEY,
+    build_payload,
+    enqueue_observation,
+    fetch_new_pools,
+)
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -49,7 +54,6 @@ GECKO_API_BASE_URL = os.getenv(
     "GECKO_API_BASE_URL",
     "https://api.geckoterminal.com/api/v2"
 )
-REDIS_QUEUE_KEY = "rexcheck:raw_pools"
 MAX_PAGES_PER_NETWORK = 3  # Fetch up to 3 pages per network per cycle
 
 # ---------------------------------------------------------------------------
@@ -111,29 +115,19 @@ except ImportError:
     def emit_queue_depth(*a, **kw): pass
 
 # ---------------------------------------------------------------------------
-# Bloom Filter
-# ---------------------------------------------------------------------------
-
-bloom = ScalableBloomFilter(
-    mode=ScalableBloomFilter.SMALL_SET_GROWTH,
-    initial_capacity=100_000,
-    error_rate=0.001,
-)
-
-# ---------------------------------------------------------------------------
 # Graceful Shutdown
 # ---------------------------------------------------------------------------
 
 shutdown_event = asyncio.Event()
 
 
-def _signal_handler(sig, frame):
-    logger.info(f"Received signal {sig}. Initiating graceful shutdown…")
-    shutdown_event.set()
+def install_signal_handlers():
+    def _signal_handler(sig, frame):
+        logger.info(f"Received signal {sig}. Initiating graceful shutdown…")
+        shutdown_event.set()
 
-
-signal.signal(signal.SIGINT, _signal_handler)
-signal.signal(signal.SIGTERM, _signal_handler)
+    signal.signal(signal.SIGINT, _signal_handler)
+    signal.signal(signal.SIGTERM, _signal_handler)
 
 # ---------------------------------------------------------------------------
 # Redis Connection
@@ -143,99 +137,6 @@ signal.signal(signal.SIGTERM, _signal_handler)
 def get_redis_client() -> redis.Redis:
     """Create and return a Redis client."""
     return redis.from_url(REDIS_URL, decode_responses=True)
-
-
-# ---------------------------------------------------------------------------
-# GeckoTerminal API Client
-# ---------------------------------------------------------------------------
-
-
-async def fetch_new_pools(
-    session: aiohttp.ClientSession,
-    network: str,
-    page: int = 1,
-) -> list[dict[str, Any]]:
-    """
-    Fetch new pools from GeckoTerminal API for a given network.
-
-    Endpoint: GET /api/v2/networks/{network}/new_pools
-    """
-    url = f"{GECKO_API_BASE_URL}/networks/{network}/new_pools"
-    params = {
-        "page": page,
-        "include": "base_token,quote_token",
-    }
-    headers = {
-        "Accept": "application/json;version=20230302",
-        "User-Agent": "rexcheck-worker/1.0",
-    }
-
-    try:
-        async with session.get(url, params=params, headers=headers, timeout=15) as resp:
-            if resp.status == 429:
-                # Rate limited — back off
-                retry_after = int(resp.headers.get("Retry-After", "60"))
-                logger.warning(
-                    f"Rate limited on {network} (page {page}). "
-                    f"Backing off for {retry_after}s."
-                )
-                await asyncio.sleep(retry_after)
-                return []
-
-            if resp.status != 200:
-                logger.error(
-                    f"GeckoTerminal API error for {network} page {page}: "
-                    f"HTTP {resp.status}"
-                )
-                return []
-
-            data = await resp.json()
-            pools = data.get("data", [])
-            logger.info(
-                f"Fetched {len(pools)} pools from {network} (page {page})"
-            )
-            return pools
-
-    except asyncio.TimeoutError:
-        logger.error(f"Timeout fetching pools from {network} (page {page})")
-        return []
-    except aiohttp.ClientError as e:
-        logger.error(f"HTTP error fetching pools from {network}: {e}")
-        return []
-
-
-def extract_pool_payload(pool_data: dict, network: str) -> dict:
-    """
-    Transform raw GeckoTerminal pool data into a normalized payload
-    for the Rails ingestion job.
-    """
-    attrs = pool_data.get("attributes", {})
-    relationships = pool_data.get("relationships", {})
-
-    # Extract token addresses from relationships
-    base_token_id = (
-        relationships.get("base_token", {}).get("data", {}).get("id", "")
-    )
-    quote_token_id = (
-        relationships.get("quote_token", {}).get("data", {}).get("id", "")
-    )
-
-    # Token IDs are formatted as "network_tokenAddress"
-    base_token_address = base_token_id.split("_", 1)[-1] if "_" in base_token_id else base_token_id
-    quote_token_address = quote_token_id.split("_", 1)[-1] if "_" in quote_token_id else quote_token_id
-
-    return {
-        "network_id": network,
-        "pool_name": attrs.get("name", "Unknown Pool"),
-        "pool_address": attrs.get("address", ""),
-        "base_token_address": base_token_address,
-        "quote_token_address": quote_token_address,
-        "volume_usd": attrs.get("volume_usd", {}),
-        "reserve_in_usd": str(attrs.get("reserve_in_usd", "0")),
-        "pool_created_at": attrs.get("pool_created_at", ""),
-        "attributes": attrs,
-        "relationships": relationships,
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -262,43 +163,49 @@ async def poll_cycle(
             if shutdown_event.is_set():
                 return new_count
 
-            pools = await fetch_new_pools(session, network, page)
-            if not pools:
-                break  # No more data or error — move to next network
+            page_result = await fetch_new_pools(
+                session,
+                network,
+                page,
+                api_base=GECKO_API_BASE_URL,
+            )
+            if page_result.error:
+                logger.error(
+                    f"Skipping {network} page {page} after {page_result.error}. "
+                    "No observation time was stamped."
+                )
+                continue
+            if not page_result.pools:
+                break
 
             page_new = 0
-            for pool_data in pools:
-                pool_address = pool_data.get("attributes", {}).get("address", "")
-                if not pool_address:
+            for pool_data in page_result.pools:
+                try:
+                    payload = build_payload(pool_data, network, page_result.observed_at)
+                    if payload is None:
+                        continue
+                    outcome = enqueue_observation(redis_client, payload)
+                except Exception:
+                    logger.exception(
+                        "Queue write failed; replay marker was not set for %s",
+                        pool_data.get("attributes", {}).get("address", ""),
+                    )
                     continue
 
-                # Redis-cached hash deduplication (allows updates when data changes)
-                attrs = pool_data.get("attributes", {})
-                volume = str(attrs.get("volume_usd", {}).get("h24", "0"))
-                reserve = str(attrs.get("reserve_in_usd", "0"))
-                data_hash = hashlib.md5(f"{volume}:{reserve}".encode()).hexdigest()
-
-                redis_hash_key = f"rexcheck:pool_hash:{network}:{pool_address}"
-                cached_hash = redis_client.get(redis_hash_key)
-
-                if cached_hash == data_hash:
-                    # Data hasn't changed since last ingestion
-                    emit_duplicate_dropped(network=network, pool_address=pool_address)
+                if outcome == "replay":
+                    emit_duplicate_dropped(
+                        network=network,
+                        pool_address=payload["pool_address"],
+                    )
                     continue
 
-                # Store hash with 10-minute TTL and push to queue
-                redis_client.setex(redis_hash_key, 600, data_hash)
-
-                # Build payload and push to Redis queue
-                payload = extract_pool_payload(pool_data, network)
-                redis_client.rpush(REDIS_QUEUE_KEY, json.dumps(payload))
-                emit_ingested_pool(network=network, pool_address=pool_address)
+                emit_ingested_pool(network=network, pool_address=payload["pool_address"])
                 page_new += 1
                 new_count += 1
 
             logger.info(
-                f"[{network}] Page {page}: {page_new} new pools queued "
-                f"(filtered {len(pools) - page_new} duplicates)"
+                f"[{network}] Page {page}: {page_new} observations queued "
+                f"(replayed {len(page_result.pools) - page_new})"
             )
 
             # Small delay between pages to respect rate limits
@@ -377,4 +284,5 @@ async def main():
 
 
 if __name__ == "__main__":
+    install_signal_handlers()
     asyncio.run(main())
