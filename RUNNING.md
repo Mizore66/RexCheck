@@ -243,13 +243,26 @@ If tools do not appear, open Cursor MCP logs (`Output` -> `MCP Logs`) and check 
 Development Action Cable uses Redis. Start Redis before `rails server` if you want a background worker to update the browser. The test suite uses the in-process test adapter and does not schedule the pollers.
 
 ```bash
+export REXCHECK_FRESHNESS_TTL_SECONDS=120
+export REXCHECK_E2E_CLOCK=1
+export DATABASE_NAME=rexcheck_presentation
+mkdir -p tmp
+printf '%s\n' '2026-06-01T12:01:59Z' > tmp/e2e_clock
 bundle exec rails db:prepare
-bundle exec rails db:seed
-set REXCHECK_FRESHNESS_TTL_SECONDS=120
+bundle exec rails runner script/seed_presentation.rb
 bundle exec rails server
 ```
 
-On PowerShell, set the TTL with `$env:REXCHECK_FRESHNESS_TTL_SECONDS = "120"`.
+On PowerShell, set each variable with `$env:REXCHECK_FRESHNESS_TTL_SECONDS = "120"` (and the same form for `REXCHECK_E2E_CLOCK` and `DATABASE_NAME`). Seeded rows are synthetic demo data.
+
+Record the reviewer video and screenshots with Playwright:
+
+```bash
+export DATABASE_NAME=rexcheck_presentation
+export REXCHECK_E2E_CLOCK=1
+export REXCHECK_FRESHNESS_TTL_SECONDS=120
+npx playwright test e2e/presentation.spec.js --retries=0
+```
 
 The migration `20260501000001` changes the pool unique index from address to `(network_id, pool_address)` and adds `observed_at`. Run it before seed. Rolling it back after two networks share an address will fail. See `docs/FRESHNESS.md`.
 

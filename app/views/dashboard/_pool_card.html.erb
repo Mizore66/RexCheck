@@ -7,7 +7,7 @@
      data-expires-at="<%= PoolAssessment.iso(assessment.expires_at) %>"
      data-freshness="<%= assessment.freshness %>"
      data-surface="card-<%= surface %>"
-     data-demo="<%= assessment.observation_clock == "demo_seed" %>"
+     data-demo="<%= demo_data?(pool, assessment) %>"
      <% if local_assigns[:insert_into].present? %>data-insert-into="<%= insert_into %>"<% end %>
      data-testid="pool-card-<%= surface %>">
   <div class="flex items-center justify-between mb-3">
@@ -18,7 +18,7 @@
     <span data-field="score" class="text-4xl font-bold font-mono tabular-nums <%= score_text_class(assessment) %>"><%= current_score_label(assessment) %></span>
   </div>
   <p class="font-mono text-sm text-slate-200 truncate"><%= pool.pool_name.presence || "Unknown Pool" %></p>
-  <% if assessment.observation_clock == "demo_seed" %>
+  <% if demo_data?(pool, assessment) %>
     <p data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</p>
   <% end %>
   <p class="font-mono text-xs text-slate-400 truncate"><%= pool.pool_address %></p>

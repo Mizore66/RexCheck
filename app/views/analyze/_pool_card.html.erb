@@ -33,7 +33,7 @@
      data-network="<%= pool.network_id %>"
      data-flags="<%= h(assessment.fresh? ? assessment.flags.to_json : "[]") %>"
      data-symbols="<%= [pool.base_token_symbol, pool.quote_token_symbol].compact.join(",") %>"
-     data-demo="<%= assessment.observation_clock == "demo_seed" %>"
+     data-demo="<%= demo_data?(pool, assessment) %>"
      data-insert-into="analyze-pools"
      data-testid="analyze-pool">
   <div class="flex items-center justify-between mb-4">
@@ -47,7 +47,7 @@
   <div class="mb-3">
     <p class="text-[10px] text-slate-500 uppercase tracking-wider mb-1">Pair</p>
     <p class="font-mono text-sm text-slate-200"><%= pool.pair_label %></p>
-    <% if assessment.observation_clock == "demo_seed" %>
+    <% if demo_data?(pool, assessment) %>
       <p data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</p>
     <% end %>
   </div>

@@ -50,15 +50,33 @@ An observation is current only until `expires_at`. After that, the dashboard, AP
 
 The default TTL is 180 seconds. See [docs/FRESHNESS.md](docs/FRESHNESS.md) for the JSON of every state, the refresh budget, and why the TTL is not longer.
 
-Local expiry demo, after Postgres, Redis, and `bin/setup`:
+Local expiry demo, after Postgres, Redis, and `bin/setup`. The seeded rows are synthetic demo data with fixed UTC times, not live market recommendations.
+
+Bash:
 
 ```bash
-set REXCHECK_FRESHNESS_TTL_SECONDS=120
-bundle exec rails db:seed
+export REXCHECK_FRESHNESS_TTL_SECONDS=120
+export REXCHECK_E2E_CLOCK=1
+export DATABASE_NAME=rexcheck_presentation
+mkdir -p tmp
+printf '%s\n' '2026-06-01T12:01:59Z' > tmp/e2e_clock
+bundle exec rails db:prepare
+bundle exec rails runner script/seed_presentation.rb
 bundle exec rails server
 ```
 
-Seeded rows include a fresh pool, a stale `STALE/USDC` pool, an unavailable pool, and the same USDC/WETH address on Ethereum and Base. With the 120 second TTL, a fresh row expires on the open page without a reload. A newer observation from the refresh job or a Rails runner restores it.
+The same variables work in zsh. In PowerShell, set them with `$env:REXCHECK_FRESHNESS_TTL_SECONDS = "120"` and the other names the same way.
+
+The presentation browser capture, including the passing-run video and the screenshots taken after each assertion, is:
+
+```bash
+export DATABASE_NAME=rexcheck_presentation
+export REXCHECK_E2E_CLOCK=1
+export REXCHECK_FRESHNESS_TTL_SECONDS=120
+npx playwright test e2e/presentation.spec.js --retries=0
+```
+
+Screenshots and `demo.webm` are written to `tmp/presentation/` and are not committed. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
 ## API Endpoint
 
