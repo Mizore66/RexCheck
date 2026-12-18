@@ -76,6 +76,7 @@ class PoolIngestionJob < ApplicationJob
       base_token_address: dig_token_address(attrs, :base_token),
       quote_token_address: dig_token_address(attrs, :quote_token)
     )
+    TokenSymbolExtractor.assign!(pool, TokenSymbolExtractor.from_payload(payload))
 
     ObservationRecorder.record!(
       pool: pool,

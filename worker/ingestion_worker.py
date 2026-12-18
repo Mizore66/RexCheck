@@ -181,7 +181,12 @@ async def poll_cycle(
             page_new = 0
             for pool_data in page_result.pools:
                 try:
-                    payload = build_payload(pool_data, network, page_result.observed_at)
+                    payload = build_payload(
+                        pool_data,
+                        network,
+                        page_result.observed_at,
+                        included=page_result.included,
+                    )
                     if payload is None:
                         continue
                     outcome = enqueue_observation(redis_client, payload)

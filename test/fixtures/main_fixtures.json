@@ -1,0 +1,105 @@
+{
+  "ttl_seconds": 120,
+  "times": {
+    "open": "2026-06-01T12:01:59Z",
+    "fresh_observed_at": "2026-06-01T12:00:00Z",
+    "fresh_expires_at": "2026-06-01T12:02:00Z",
+    "solana_observed_at": "2026-06-01T12:01:00Z",
+    "solana_expires_at": "2026-06-01T12:03:00Z",
+    "stale_observed_at": "2026-06-01T11:00:00Z",
+    "dashboard_recover_observed_at": "2026-06-01T12:02:10Z",
+    "recover_observed_at": "2026-06-01T12:03:10Z",
+    "new_observed_at": "2026-06-01T12:02:10Z",
+    "late_observed_at": "2026-06-01T12:01:00Z"
+  },
+  "pools": {
+    "fresh_eth": {
+      "network": "eth",
+      "address": "0xfixturefresh000000000000000000000001",
+      "name": "Fixture Fresh",
+      "base_token_symbol": "FIX",
+      "quote_token_symbol": "USDC",
+      "base_token_address": "0xfixturetokenfix",
+      "quote_token_address": "0xfixturetokenusdc",
+      "score": 88,
+      "reserve": 75000,
+      "volume": 500,
+      "observed_at": "2026-06-01T12:00:00Z",
+      "observation_clock": "rails_fetch"
+    },
+    "same_address_solana": {
+      "network": "solana",
+      "address": "0xfixturefresh000000000000000000000001",
+      "name": "Fixture Fresh Sol",
+      "base_token_symbol": "FIX",
+      "quote_token_symbol": "USDC",
+      "base_token_address": "fixturetokenfixsol",
+      "quote_token_address": "fixturetokenusdcsol",
+      "score": 80,
+      "reserve": 20000,
+      "volume": 40,
+      "observed_at": "2026-06-01T12:01:00Z",
+      "observation_clock": "rails_fetch"
+    },
+    "unavailable": {
+      "network": "base",
+      "address": "0xfixturemissing0000000000000000000001",
+      "name": "Fixture Missing",
+      "base_token_symbol": "FIX",
+      "quote_token_symbol": "USDC",
+      "score": null,
+      "observation_clock": null
+    },
+    "stale": {
+      "network": "eth",
+      "address": "0xfixturestale000000000000000000000001",
+      "name": "Fixture Stale",
+      "base_token_symbol": "OLD",
+      "quote_token_symbol": "USDC",
+      "score": 77,
+      "reserve": 80000,
+      "volume": 100,
+      "observed_at": "2026-06-01T11:00:00Z",
+      "observation_clock": "rails_fetch"
+    },
+    "demo": {
+      "network": "eth",
+      "address": "0xfixturedemo000000000000000000000001",
+      "name": "Fixture Demo",
+      "base_token_symbol": "DEMO",
+      "quote_token_symbol": "USDC",
+      "score": 95,
+      "reserve": 90000,
+      "volume": 10,
+      "observed_at": "2026-06-01T12:00:00Z",
+      "observation_clock": "demo_seed"
+    },
+    "newcomer": {
+      "network": "eth",
+      "address": "0xfixturenew0000000000000000000000001",
+      "name": "Fixture New",
+      "base_token_symbol": "FIX",
+      "quote_token_symbol": "USDC",
+      "score": 91,
+      "reserve": 120000,
+      "volume": 20,
+      "observed_at": "2026-06-01T12:02:10Z",
+      "observation_clock": "worker_fetch"
+    }
+  },
+  "provider_sample": {
+    "network": "solana",
+    "included": [
+      {
+        "id": "solana_fixturetokenfixsol",
+        "type": "token",
+        "attributes": { "address": "fixturetokenfixsol", "symbol": "FIX" }
+      },
+      {
+        "id": "solana_fixturetokenusdcsol",
+        "type": "token",
+        "attributes": { "address": "fixturetokenusdcsol", "symbol": "USDC" }
+      }
+    ]
+  }
+}

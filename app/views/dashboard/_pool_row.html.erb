@@ -8,10 +8,15 @@
     data-expires-at="<%= PoolAssessment.iso(assessment.expires_at) %>"
     data-freshness="<%= assessment.freshness %>"
     data-surface="<%= surface %>"
+    data-demo="<%= assessment.observation_clock == "demo_seed" %>"
+    <% if local_assigns[:insert_into].present? %>data-insert-into="<%= insert_into %>"<% end %>
     data-testid="pool-<%= surface %>">
   <td class="py-3 px-4">
     <a href="https://www.geckoterminal.com/<%= pool.network_id %>/pools/<%= pool.pool_address %>" target="_blank" rel="noopener noreferrer" class="block hover:opacity-80 transition-opacity">
       <span class="font-bold text-sm text-slate-200 block truncate" style="max-width: 200px;"><%= pool.pool_name.presence || "Unknown Pool" %></span>
+      <% if assessment.observation_clock == "demo_seed" %>
+        <span data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</span>
+      <% end %>
       <span class="font-mono text-xs text-slate-400 truncate block mt-0.5" style="max-width: 220px;"><%= pool.pool_address %></span>
     </a>
   </td>

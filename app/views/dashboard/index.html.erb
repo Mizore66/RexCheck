@@ -39,7 +39,7 @@
         </div>
 
         <!-- Heatmap Grid -->
-        <div class="heatmap-grid" data-testid="heatmap">
+        <div id="heatmap_grid" class="heatmap-grid" data-testid="heatmap">
           <% @pools.first(60).each do |pool| %>
             <%= render partial: "dashboard/heatmap_cell", locals: { pool: pool } %>
           <% end %>
@@ -119,7 +119,7 @@
         <span class="font-mono text-slate-600 label-xxs"><%= @pools.size %> pools</span>
       </div>
       <%= turbo_stream_from "pools_grid" %>
-      <%= render partial: "dashboard/pool_table", locals: { pools: @pools, container_id: "pools_container", surface: "live", empty_message: "Waiting for pool data..." } %>
+      <%= render partial: "dashboard/pool_table", locals: { pools: @pools, container_id: "pools_container", cards_id: "pool_cards_live", surface: "live", empty_message: "Waiting for pool data..." } %>
     </div>
 
     <div id="panel-popular" role="tabpanel" aria-labelledby="tab-popular" class="hidden" data-dashboard-target="panel" data-dashboard-panel-id="popular">
@@ -130,7 +130,7 @@
         </div>
         <span class="font-mono text-slate-600 label-xxs"><%= @popular_pools.size %> pools</span>
       </div>
-      <%= render partial: "dashboard/pool_table", locals: { pools: @popular_pools, container_id: nil, surface: "popular", empty_message: "No popular pools available yet." } %>
+      <%= render partial: "dashboard/pool_table", locals: { pools: @popular_pools, container_id: "pools_container_popular", cards_id: "pool_cards_popular", surface: "popular", empty_message: "No popular pools available yet." } %>
     </div>
 
     <% @network_tabs.each do |network| %>
@@ -143,7 +143,7 @@
           </div>
           <span class="font-mono text-slate-600 label-xxs"><%= network_pools.size %> pools</span>
         </div>
-        <%= render partial: "dashboard/pool_table", locals: { pools: network_pools, container_id: nil, surface: "network", empty_message: "No #{network.upcase} pools available yet." } %>
+        <%= render partial: "dashboard/pool_table", locals: { pools: network_pools, container_id: "pools_container_network_#{network.parameterize}", cards_id: "pool_cards_network_#{network.parameterize}", surface: "network", empty_message: "No #{network.upcase} pools available yet." } %>
       </div>
     <% end %>
   </div>

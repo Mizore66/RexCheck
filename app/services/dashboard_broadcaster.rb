@@ -3,38 +3,34 @@
 # Publishes the winning assessment after commit. Targets are stable per
 # network and address so a second event replaces a row instead of duplicating it.
 class DashboardBroadcaster
-  SURFACES = %w[live popular network].freeze
-
   def self.pool_updated(pool)
     assessment = PoolAssessment.for_pool(pool, at: Time.current)
+    network_key = pool.network_id.to_s.parameterize
 
-    SURFACES.each do |surface|
-      Turbo::StreamsChannel.broadcast_replace_to(
-        "pools_grid",
-        target: "pool-#{surface}-#{pool.dom_token}",
-        partial: "dashboard/pool_row",
-        locals: { pool: pool, assessment: assessment, surface: surface }
-      )
-      Turbo::StreamsChannel.broadcast_replace_to(
-        "pools_grid",
-        target: "pool-card-#{surface}-#{pool.dom_token}",
-        partial: "dashboard/pool_card",
-        locals: { pool: pool, assessment: assessment, surface: surface }
-      )
+    broadcast_surface(pool, assessment, "live", "pools_container", "pool_cards_live")
+    if popular?(pool)
+      broadcast_surface(pool, assessment, "popular", "pools_container_popular", "pool_cards_popular")
     end
+    broadcast_surface(
+      pool,
+      assessment,
+      "network",
+      "pools_container_network_#{network_key}",
+      "pool_cards_network_#{network_key}"
+    )
 
     Turbo::StreamsChannel.broadcast_replace_to(
       "pools_grid",
       target: "heatmap-#{pool.dom_token}",
       partial: "dashboard/heatmap_cell",
-      locals: { pool: pool, assessment: assessment }
+      locals: { pool: pool, assessment: assessment, insert_into: "heatmap_grid" }
     )
 
     Turbo::StreamsChannel.broadcast_replace_to(
       "pools_grid",
       target: "analyze-pool-#{pool.dom_token}",
       partial: "analyze/pool_card",
-      locals: { pool: pool, assessment: assessment }
+      locals: { pool: pool, assessment: assessment, insert_into: "analyze-pools" }
     )
 
     Turbo::StreamsChannel.broadcast_replace_to(
@@ -45,6 +41,29 @@ class DashboardBroadcaster
     )
 
     broadcast_history(pool, assessment)
+  end
+
+  def self.broadcast_surface(pool, assessment, surface, row_container, card_container)
+    Turbo::StreamsChannel.broadcast_replace_to(
+      "pools_grid",
+      target: "pool-#{surface}-#{pool.dom_token}",
+      partial: "dashboard/pool_row",
+      locals: { pool: pool, assessment: assessment, surface: surface, insert_into: row_container }
+    )
+    Turbo::StreamsChannel.broadcast_replace_to(
+      "pools_grid",
+      target: "pool-card-#{surface}-#{pool.dom_token}",
+      partial: "dashboard/pool_card",
+      locals: { pool: pool, assessment: assessment, surface: surface, insert_into: card_container }
+    )
+  end
+
+  def self.popular?(pool)
+    Pool.joins(:latest_scan)
+        .order(Arel.sql("pool_scans.reserve_in_usd DESC NULLS LAST, pool_scans.volume_usd DESC NULLS LAST"))
+        .limit(24)
+        .pluck(:id)
+        .include?(pool.id)
   end
 
   def self.broadcast_history(pool, assessment)

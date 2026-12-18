@@ -6,7 +6,13 @@ import { expect, test } from "@playwright/test";
 const root = process.cwd();
 const clockPath = path.join(root, "tmp", "e2e_clock");
 const shots = path.join(root, "tmp", "reviewer");
-const address = "0xgolden00000000000000000000000000000001";
+const fixtures = JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/main_fixtures.json"), "utf8"));
+const freshPool = fixtures.pools.fresh_eth;
+const address = freshPool.address;
+const stalePool = fixtures.pools.stale;
+const missingPool = fixtures.pools.unavailable;
+const demoPool = fixtures.pools.demo;
+const newPool = fixtures.pools.newcomer;
 
 function writeClock(stamp) {
   fs.mkdirSync(path.dirname(clockPath), { recursive: true });
@@ -82,7 +88,7 @@ test("open page expires without a reload and recovers from a real update", async
   expect(staleBody.recommendation).toBeNull();
   expect(staleBody.observed_at).toBe("2026-06-01T12:00:00Z");
 
-  const aggregate = await request.get("/api/v1/mcp/token_analysis?symbol=GOLD");
+  const aggregate = await request.get("/api/v1/mcp/token_analysis?symbol=OLD");
   const aggregateBody = await aggregate.json();
   expect(aggregateBody.eligible_count).toBe(0);
   expect(aggregateBody.recommendation).toBeNull();
@@ -108,7 +114,7 @@ test("open page expires without a reload and recovers from a real update", async
 test("token page goes partial, then none, then fresh without a reload", async ({ page }) => {
   rails("script/e2e_stagger.rb");
   await page.clock.install({ time: new Date("2026-06-01T12:01:59Z") });
-  await page.goto("/analyze?symbol=GOLD");
+  await page.goto("/analyze?symbol=FIX");
   await expect(page.getByTestId("token-coverage")).toContainText("Partial coverage");
   await expect(page.getByTestId("token-recommendation")).toContainText("TRADE WITH CAUTION");
 
@@ -148,6 +154,41 @@ test("a missed broadcast is picked up when the page reconnects", async ({ page }
   await expect(ethRow.first()).toContainText("SAFE");
 });
 
+test("main fixtures show fresh, stale, unavailable, demo, and a new pool", async ({ page, request }) => {
+  await page.clock.install({ time: new Date(fixtures.times.open) });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+
+  const freshRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  await expect(freshRow.first()).toContainText("SAFE");
+  await expect(page.getByTestId("pool-live").filter({ hasText: stalePool.address }).first()).toContainText("STALE");
+  await expect(page.getByTestId("pool-live").filter({ hasText: missingPool.address }).first()).toContainText("NO DATA");
+  await expect(page.getByTestId("pool-live").filter({ hasText: demoPool.address }).getByTestId("demo-label")).toBeVisible();
+  const solRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "solana" });
+  await expect(solRow.first()).toBeVisible();
+
+  const demo = await request.get(`/api/v1/mcp/pool_status?address=${demoPool.address}&network=${demoPool.network}`);
+  expect((await demo.json()).recommendation).toBeNull();
+  const stale = await request.get(`/api/v1/mcp/pool_status?address=${stalePool.address}&network=${stalePool.network}`);
+  const staleBody = await stale.json();
+  expect(staleBody.freshness).toBe("stale");
+  expect(staleBody.health_score).toBeNull();
+  expect(staleBody.recommendation).toBeNull();
+  expect(staleBody.observed_at).toBe(stalePool.observed_at);
+
+  await expect(page.locator(`#heatmap-${newPool.address.replace(/[^A-Za-z0-9]+/g, "_").replace(/^/, "")}`)).toHaveCount(0);
+  rails("script/e2e_insert_new.rb");
+  const newKey = `${newPool.network}-${newPool.address}`.replace(/[^A-Za-z0-9]+/g, "_");
+  await expect(page.locator(`#heatmap-${newKey}`)).toBeVisible();
+  await expect(page.locator(`#pool-live-${newKey}`)).toBeVisible();
+  await expect(page.locator(`#pool-live-${newKey}`)).toHaveCount(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(`#pool-card-live-${newKey}`)).toBeVisible();
+  await expect(page.getByTestId("pool-card-live").filter({ hasText: stalePool.address }).first()).toContainText("STALE");
+  await expect(page.getByTestId("pool-card-live").filter({ hasText: demoPool.address }).getByTestId("demo-label")).toBeVisible();
+});
+
 test("narrow viewport shows the same stale state as text", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-06-01T12:02:00Z") });
   writeClock("2026-06-01T12:02:00Z");
@@ -155,6 +196,6 @@ test("narrow viewport shows the same stale state as text", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("pool-cards-live")).toBeVisible();
   await expect(page.getByTestId("pool-card-live").filter({ hasText: address }).filter({ hasText: "eth" }).first()).toContainText("STALE");
-  await expect(page.getByTestId("pool-card-live").filter({ hasText: "Golden Missing" })).toContainText("NO DATA");
+  await expect(page.getByTestId("pool-card-live").filter({ hasText: missingPool.name })).toContainText("NO DATA");
   await page.screenshot({ path: path.join(shots, "narrow.png") });
 });

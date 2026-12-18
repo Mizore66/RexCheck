@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -125,6 +126,28 @@ test("the same address on two networks stays distinct", async () => {
   assert.equal(parsed.json.health_score, 20);
   assert.match(parsed.text, /Network: solana/);
   assert.match(parsed.text, /20\/100/);
+});
+
+test("main fixture fresh pool keeps its recorded score", async () => {
+  const fixtures = JSON.parse(fs.readFileSync(new URL("../test/fixtures/main_fixtures.json", import.meta.url)));
+  const pool = fixtures.pools.fresh_eth;
+  const result = await callTool(async () => ({
+    ok: true,
+    status: 200,
+    data: {
+      pool_address: pool.address,
+      network: pool.network,
+      freshness: "fresh",
+      status: "SAFE",
+      health_score: pool.score,
+      recommendation: "TRADE_WITH_CAUTION",
+      flags: [],
+      observed_at: pool.observed_at,
+    },
+  }), {}, "get_pool_status", { address: pool.address, network: pool.network });
+  const parsed = parts(result);
+  assert.equal(parsed.json.health_score, pool.score);
+  assert.match(parsed.text, new RegExp(`${pool.score}/100`));
 });
 
 test("token analysis and ping agree when rails is down", async () => {

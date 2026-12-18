@@ -159,11 +159,12 @@ export default class extends Controller {
     else if (average != null) status = "DANGER"
     else if (freshness === "stale") status = "STALE"
 
-    const recommendation = {
+    const demoOnly = fresh.length > 0 && fresh.every((card) => card.dataset.demo === "true")
+    const recommendation = demoOnly ? "No current recommendation" : ({
       SAFE: "TRADE WITH CAUTION",
       WARNING: "MONITOR CLOSELY",
       DANGER: "DO NOT TRADE"
-    }[status] || "No current recommendation"
+    }[status] || "No current recommendation")
 
     const networks = [...new Set(fresh.map((card) => card.dataset.network).filter(Boolean))].sort()
     let coverageText = `${eligible} of ${total} pools are current.`
@@ -220,16 +221,27 @@ export default class extends Controller {
       return
     }
 
-    if (stream.getAttribute("action") === "replace" && incoming.dataset.surface === "live") {
-      const container = document.getElementById("pools_container")
-      if (!container || document.getElementById(incoming.id)) {
+    const destId = incoming.dataset.insertInto
+    if (!destId) {
+      event.preventDefault()
+      return
+    }
+    if (destId === "analyze-pools") {
+      const wanted = (document.getElementById("analyze")?.dataset.symbol || "").toUpperCase()
+      const symbols = (incoming.dataset.symbols || "").toUpperCase().split(",").map((item) => item.trim()).filter(Boolean)
+      if (!wanted || !symbols.includes(wanted)) {
         event.preventDefault()
         return
       }
-      event.preventDefault()
-      const empty = container.querySelector("[data-empty-state]")
-      if (empty) empty.remove()
-      container.prepend(incoming.cloneNode(true))
     }
+    const container = document.getElementById(destId)
+    if (!container || document.getElementById(incoming.id)) {
+      event.preventDefault()
+      return
+    }
+    event.preventDefault()
+    const empty = container.querySelector("[data-empty-state]")
+    if (empty) empty.remove()
+    container.prepend(incoming.cloneNode(true))
   }
 }
