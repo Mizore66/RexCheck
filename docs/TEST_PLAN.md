@@ -51,3 +51,11 @@ On 18 Dec 2026 the expiry and recovery test passed once, then **10/10** more tim
 ## Simulated incidents
 
 The golden timeline and the refresh job tests use fake HTTP results and `travel_to`. They are not records of a production incident.
+
+## Migration rehearsal
+
+On 18 Dec 2026, migration `20260501000001_align_pool_identity_and_observation_time.rb` was rehearsed in an isolated local PostgreSQL 16 database (`rexcheck_migration_rehearsal`) starting from the pre-freshness schema (`20260428011505`) seeded with 100 real GeckoTerminal pools and 100 legacy scans across 5 networks (`solana`, `eth`, `bsc`, `near`, `polygon_pos`) from `testcases/recent_tokens_data.json`. There was no production database dump on this machine; this rehearsal validates the migration against real GeckoTerminal pool shapes rather than an approved production snapshot.
+
+- **Forward (`up`)**: Completed in `0.0869s`. All 100 pools and 100 scans were preserved; all 100 legacy scans kept `observed_at = NULL` (not backfilled); `pool_scans.health_score` default changed from `0` to `nil`; `index_pools_on_pool_address` was replaced by unique `index_pools_on_network_id_and_pool_address`; `PoolAssessment.for_pool` reported legacy rows as `freshness: "unavailable"`, `health_score: nil`, `recommendation: "NO_DATA_AVAILABLE"`.
+- **Clean rollback (`down`) before shared-address rows**: Reverted in `0.0954s` and re-migrated `up` in `0.0894s` with all 100 pools and 100 scans intact.
+- **Shared-address rollback safety**: After inserting a shared address (`0xshared0000000000000000000000000000000001`) on both `eth` and `arbitrum` (102 pools total), `down` failed as expected when attempting to recreate the address-only unique index, and both shared-address rows remained intact (no rows deleted).

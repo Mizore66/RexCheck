@@ -30,20 +30,20 @@ If a before-state from `ca17598` was not remeasured on the same machine, report 
 
 ## Results
 
-Local measurement on 18 Dec 2026. The working tree was the freshness branch before its commit; `git rev-parse HEAD` was still `ca17598`. The server under test was that tree.
+Local measurement on 18 Dec 2026 against committed revision `17ad6966bc746ee7246bd9e9056e8e39dd85a0ff` (`freshness-assessment`). The server under test was that committed tree.
 
-Host: Windows, 11th Gen Intel Core i9-11900H (8 cores, 16 threads), 32 GB RAM. App: one Puma process in the development container, 5 threads, PostgreSQL 16 and Redis 7 in Compose-equivalent containers on localhost. External polling was not running. The fixture was one synthetic pool (`0xgolden00000000000000000000000000000001` on `eth`) held fresh by the demo clock, score 88. Every response was checked for status 200, that identity, that score, and `freshness: "fresh"`. Failures: 0. Two runs, back to back. Warmup requests are excluded from the percentiles. Throughput divides the post-warmup request count by the whole scenario wall clock, so it is a little lower than a fully warmup-excluded rate.
+Host: Windows, 11th Gen Intel Core i9-11900H (8 cores, 16 threads), 32 GB RAM. App: one Puma process in the development container (`rexcheck_e2e` on `127.0.0.1:3100`), 5 threads, PostgreSQL 16 and Redis 7 in Compose-equivalent containers on localhost. External polling was not running. The fixture was one synthetic pool (`0xgolden00000000000000000000000000000001` on `eth`) held fresh by the demo clock, score 88. Every response was checked for status 200, that identity, that score, and `freshness: "fresh"`. Failures: 0. Two runs, back to back. Warmup requests are excluded from the percentiles. Throughput divides the post-warmup request count by the whole scenario wall clock, so it is a little lower than a fully warmup-excluded rate.
 
 | Run | Scenario | Requests | Failures | Throughput /s | P50 ms | P95 ms | P99 ms |
 |---|---|---:|---:|---:|---:|---:|---:|
-| 1 | 1 in flight | 35 | 0 | 7.33 | 116.61 | 130.07 | 138.17 |
-| 1 | 5 in flight | 70 | 0 | 16.90 | 207.07 | 294.01 | 2346.28 |
-| 1 | 20 in flight | 100 | 0 | 15.74 | 206.18 | 2829.59 | 3638.08 |
-| 2 | 1 in flight | 35 | 0 | 7.15 | 114.03 | 171.77 | 172.09 |
-| 2 | 5 in flight | 70 | 0 | 17.01 | 207.87 | 285.65 | 2314.14 |
-| 2 | 20 in flight | 100 | 0 | 15.40 | 207.81 | 2846.28 | 4679.22 |
+| 1 | 1 in flight | 35 | 0 | 4.15 | 198.33 | 267.66 | 328.94 |
+| 1 | 5 in flight | 70 | 0 | 9.71 | 351.29 | 846.22 | 2420.98 |
+| 1 | 20 in flight | 100 | 0 | 9.29 | 351.02 | 2662.65 | 6197.69 |
+| 2 | 1 in flight | 35 | 0 | 3.84 | 216.70 | 327.95 | 353.26 |
+| 2 | 5 in flight | 70 | 0 | 10.12 | 346.03 | 612.73 | 913.03 |
+| 2 | 20 in flight | 100 | 0 | 9.48 | 347.11 | 4837.31 | 7843.09 |
 
-At 20 in-flight requests the median stays near the 5-user median and the tail gets much slower. That is local saturation of this development process, not a production capacity result. JSON copies of the two runs are in `tmp/benchmarks/` and are not committed.
+At 20 in-flight requests the median stays near the 5-user median and the tail gets much slower. That is local saturation of this development process, not a production capacity result. JSON copies of the two runs are in `tmp/benchmarks/` (`pool_status_run1.json`, `pool_status_run2.json`, and `pool_status.json`) and are not committed.
 
 ## Rotating measurement on 18 Dec 2026
 
