@@ -11,7 +11,13 @@ class TokenAssessment
     scores = fresh.map(&:health_score)
     average = scores.empty? ? nil : (scores.sum.to_f / scores.size).round
     status = average.nil? ? "UNKNOWN" : PoolAssessment.band_status(average)
-    recommendation = average.nil? ? nil : PoolAssessment.recommendation_for(status)
+    live = fresh.reject { |assessment| assessment.observation_clock == "demo_seed" }
+    recommendation = if live.empty?
+                       nil
+                     else
+                       live_average = (live.map(&:health_score).sum.to_f / live.size).round
+                       PoolAssessment.recommendation_for(PoolAssessment.band_status(live_average))
+                     end
 
     freshness = if assessments.empty?
                   PoolAssessment::UNAVAILABLE

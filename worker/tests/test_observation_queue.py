@@ -94,6 +94,25 @@ def test_failed_queue_write_does_not_set_the_replay_marker():
     assert enqueue_observation(redis, payload) == "queued"
 
 
+def test_provider_symbols_are_copied_and_names_are_not_invented_as_symbols():
+    import json
+    from pathlib import Path
+
+    fixture = json.loads(Path(__file__).resolve().parents[2].joinpath("test/fixtures/main_fixtures.json").read_text())
+    sample = sample_pool()
+    bare = build_payload(sample, "solana", "2026-06-01T12:00:00Z")
+    assert "base_token_symbol" not in bare
+    assert "quote_token_symbol" not in bare
+
+    included = fixture["provider_sample"]["included"]
+    sample["relationships"]["base_token"]["data"]["id"] = included[0]["id"]
+    sample["relationships"]["quote_token"]["data"]["id"] = included[1]["id"]
+    payload = build_payload(sample, "solana", fixture["times"]["fresh_observed_at"], included=included)
+    assert payload["base_token_symbol"] == "FIX"
+    assert payload["quote_token_symbol"] == "USDC"
+    assert payload["pool_name"] == "SOL/USDC"
+
+
 def test_malformed_pool_does_not_block_the_next_payload():
     redis = MemoryRedis()
     bad = {"attributes": {"reserve_in_usd": "1"}}

@@ -7,6 +7,8 @@
      data-expires-at="<%= PoolAssessment.iso(assessment.expires_at) %>"
      data-freshness="<%= assessment.freshness %>"
      data-surface="card-<%= surface %>"
+     data-demo="<%= demo_data?(pool, assessment) %>"
+     <% if local_assigns[:insert_into].present? %>data-insert-into="<%= insert_into %>"<% end %>
      data-testid="pool-card-<%= surface %>">
   <div class="flex items-center justify-between mb-3">
     <div class="flex items-center gap-2">
@@ -16,6 +18,9 @@
     <span data-field="score" class="text-4xl font-bold font-mono tabular-nums <%= score_text_class(assessment) %>"><%= current_score_label(assessment) %></span>
   </div>
   <p class="font-mono text-sm text-slate-200 truncate"><%= pool.pool_name.presence || "Unknown Pool" %></p>
+  <% if demo_data?(pool, assessment) %>
+    <p data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</p>
+  <% end %>
   <p class="font-mono text-xs text-slate-400 truncate"><%= pool.pool_address %></p>
   <div class="grid grid-cols-2 gap-3 mt-3">
     <p class="font-mono text-sm text-slate-300">Vol <span data-field="volume"><%= assessment.fresh? ? "$#{number_with_delimiter(assessment.volume_usd.to_f.round(0))}" : "—" %></span></p>

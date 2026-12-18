@@ -3,13 +3,13 @@
 <% surface = local_assigns.fetch(:surface, "live") %>
 <% empty_message = local_assigns.fetch(:empty_message, "No pool data available yet.") %>
 
-<div class="md:hidden space-y-3 p-4" data-testid="pool-cards-<%= surface %>">
+<div id="<%= local_assigns[:cards_id] %>" class="md:hidden space-y-3 p-4" data-testid="pool-cards-<%= surface %>">
   <% if pools.any? %>
     <% pools.each do |pool| %>
       <%= render partial: "dashboard/pool_card", locals: { pool: pool, surface: surface } %>
     <% end %>
   <% else %>
-    <p class="text-slate-500 font-mono text-xs text-center py-8"><%= empty_message %></p>
+    <p data-empty-state="true" class="text-slate-500 font-mono text-xs text-center py-8"><%= empty_message %></p>
   <% end %>
 </div>
 

@@ -70,6 +70,57 @@ class IngestionAndRefreshTest < ActiveSupport::TestCase
     assert_in_delta 80_000_000, scan.reserve_in_usd.to_f, 0.01
     assert_equal "worker_fetch", scan.observation_clock
     assert_equal "So11111111111111111111111111111111111111112", pool.base_token_address
+    assert_nil pool.base_token_symbol
+    assert_nil pool.quote_token_symbol
+  end
+
+  test "worker symbols are stored and make the pool findable by token search" do
+    observed = Time.utc(2026, 6, 1, 12, 0, 0)
+    payload = {
+      network_id: "eth",
+      pool_name: "Fixture Fresh",
+      pool_address: "0xfixturefresh000000000000000000000001",
+      base_token_symbol: "FIX",
+      quote_token_symbol: "USDC",
+      observed_at: observed.iso8601,
+      observation_clock: "worker_fetch",
+      attributes: {
+        address: "0xfixturefresh000000000000000000000001",
+        name: "Fixture Fresh",
+        reserve_in_usd: "75000",
+        volume_usd: { h24: "500" },
+        pool_created_at: "2020-01-01T00:00:00Z"
+      }
+    }
+    PoolIngestionJob.redis_pool = MemoryRedisPool.new(MemoryRedis.new([payload.to_json]))
+    PoolIngestionJob.perform_now
+    pool = Pool.by_token_symbol("FIX").find_by!(network_id: "eth", pool_address: payload[:pool_address])
+    assert_equal "FIX", pool.base_token_symbol
+    assert_equal "USDC", pool.quote_token_symbol
+  end
+
+  test "refresh copies provider symbols without inventing a missing one" do
+    pool = create_pool!(network: "eth", address: "0xrefreshsymbols")
+    record_observation!(pool, observed_at: Time.utc(2026, 6, 1, 12, 0, 0), score: 80)
+    result = GeckoTerminalClient::Result.new(
+      ok: true,
+      error: nil,
+      http_status: 200,
+      retry_after: nil,
+      attributes: {
+        reserve_in_usd: "75000",
+        volume_usd: { h24: "10" },
+        pool_created_at: "2020-01-01T00:00:00Z"
+      },
+      observed_at: Time.utc(2026, 6, 1, 12, 2, 0),
+      base_token_symbol: "FIX",
+      quote_token_symbol: nil
+    )
+    UpdateExistingPoolsJob.client = Struct.new(:result) { def fetch_pool(*) = result }.new(result)
+    UpdateExistingPoolsJob.perform_now
+    pool.reload
+    assert_equal "FIX", pool.base_token_symbol
+    assert_nil pool.quote_token_symbol
   end
 
   test "malformed json does not block the next valid observation" do

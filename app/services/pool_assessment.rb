@@ -188,6 +188,7 @@ class PoolAssessment
     @health_score = scan.health_score
     @status = self.class.band_status(scan.health_score) || "UNKNOWN"
     @recommendation = self.class.recommendation_for(@status)
+    @recommendation = nil if observation_clock == "demo_seed"
     @flags = Array(scan.flags)
     @volume_usd = scan.volume_usd
     @reserve_in_usd = scan.reserve_in_usd

@@ -64,6 +64,11 @@ class UpdateExistingPoolsJob < ApplicationJob
       return
     end
 
+    TokenSymbolExtractor.assign!(pool, {
+      base_token_symbol: result.base_token_symbol,
+      quote_token_symbol: result.quote_token_symbol
+    })
+
     outcome = ObservationRecorder.record!(
       pool: pool,
       volume_usd: validation.volume_usd,

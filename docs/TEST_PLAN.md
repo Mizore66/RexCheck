@@ -38,7 +38,17 @@ bundle exec rails test
 bundle exec ruby script/check_freshness_coverage.rb
 python -m pytest -q
 npm test --prefix mcp_server
-npx playwright test --retries=0
+npx playwright test e2e/freshness.spec.js --retries=0
+npx playwright test e2e/presentation.spec.js --retries=0
+```
+
+The presentation spec is the reviewer recording. It seeds `script/seed_presentation.rb` into `DATABASE_NAME` (use `rexcheck_presentation` for a dataset that is not the isolated test database), records `demo.webm`, and writes screenshots only after the matching assertion passes. Those files go to `tmp/presentation/` and are not committed.
+
+```bash
+export DATABASE_NAME=rexcheck_presentation
+export REXCHECK_E2E_CLOCK=1
+export REXCHECK_FRESHNESS_TTL_SECONDS=120
+npx playwright test e2e/presentation.spec.js --retries=0
 npx playwright test e2e/freshness.spec.js --repeat-each=10 --retries=0
 ```
 

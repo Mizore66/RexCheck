@@ -67,6 +67,12 @@ module AssessmentHelper
     note
   end
 
+  def demo_data?(pool, assessment)
+    return true if assessment.observation_clock == "demo_seed"
+
+    assessment.observation_clock.nil? && pool.pool_name.to_s.start_with?("Demo ")
+  end
+
   def historical_note(assessment)
     return unless assessment.stale? && assessment.historical
 

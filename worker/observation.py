@@ -41,7 +41,29 @@ def replay_key(identifier: str) -> str:
     return f"rexcheck:observation_replay:{identifier}"
 
 
-def build_payload(pool_data: dict, network: str, observed_at: str) -> dict | None:
+def _symbol_from_provider(relationships: dict, included: list | None, role: str) -> str | None:
+    """Copy a token symbol from the provider document. Never derive one from the pool name."""
+    rel = (relationships or {}).get(role) or {}
+    data = rel.get("data") or {}
+    if not isinstance(data, dict):
+        return None
+    embedded = (data.get("attributes") or {}).get("symbol") if isinstance(data.get("attributes"), dict) else None
+    if isinstance(embedded, str) and embedded.strip():
+        return embedded.strip()
+    token_id = data.get("id")
+    if not token_id or not included:
+        return None
+    for item in included:
+        if not isinstance(item, dict) or item.get("id") != token_id:
+            continue
+        attributes = item.get("attributes") or {}
+        symbol = attributes.get("symbol") if isinstance(attributes, dict) else None
+        if isinstance(symbol, str) and symbol.strip():
+            return symbol.strip()
+    return None
+
+
+def build_payload(pool_data: dict, network: str, observed_at: str, included: list | None = None) -> dict | None:
     attrs = pool_data.get("attributes") or {}
     if not isinstance(attrs, dict):
         return None
@@ -69,6 +91,12 @@ def build_payload(pool_data: dict, network: str, observed_at: str) -> dict | Non
         "observed_at": observed_at,
         "observation_clock": "worker_fetch",
     }
+    base_symbol = _symbol_from_provider(relationships, included, "base_token")
+    quote_symbol = _symbol_from_provider(relationships, included, "quote_token")
+    if base_symbol:
+        payload["base_token_symbol"] = base_symbol
+    if quote_symbol:
+        payload["quote_token_symbol"] = quote_symbol
     payload["event_id"] = event_id(network, address, observed_at)
     return payload
 
@@ -89,6 +117,7 @@ class FetchPage:
     pools: list[dict[str, Any]]
     observed_at: str | None = None
     error: str | None = None
+    included: list | None = None
 
 
 async def fetch_new_pools(
@@ -129,7 +158,7 @@ async def fetch_new_pools(
                 pools = data.get("data", [])
                 if not isinstance(pools, list):
                     return FetchPage(pools=[], error="bad_payload")
-                return FetchPage(pools=pools, observed_at=format_utc(clock()))
+                return FetchPage(pools=pools, observed_at=format_utc(clock()), included=data.get("included") or [])
         except TimeoutError:
             return FetchPage(pools=[], error="timeout")
         except aiohttp.ClientError:

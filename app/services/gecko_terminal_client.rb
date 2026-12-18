@@ -12,6 +12,7 @@ class GeckoTerminalClient
 
   Result = Struct.new(
     :ok, :error, :http_status, :retry_after, :attributes, :observed_at,
+    :base_token_symbol, :quote_token_symbol,
     keyword_init: true
   )
 
@@ -40,13 +41,16 @@ class GeckoTerminalClient
       return Result.new(ok: false, error: "bad_payload", http_status: 200, retry_after: nil, attributes: nil, observed_at: nil)
     end
 
+    symbols = TokenSymbolExtractor.from_resource(body[:data], body[:included])
     Result.new(
       ok: true,
       error: nil,
       http_status: 200,
       retry_after: nil,
       attributes: attrs,
-      observed_at: @clock.call.utc.change(usec: 0)
+      observed_at: @clock.call.utc.change(usec: 0),
+      base_token_symbol: symbols[:base_token_symbol],
+      quote_token_symbol: symbols[:quote_token_symbol]
     )
   rescue JSON::ParserError
     Result.new(ok: false, error: "bad_payload", http_status: 200, retry_after: nil, attributes: nil, observed_at: nil)
