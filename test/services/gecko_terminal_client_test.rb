@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "net/http"
 
 class GeckoTerminalClientTest < ActiveSupport::TestCase
   FakeResponse = Struct.new(:code, :body, :retry_after) do
@@ -72,6 +73,6 @@ class GeckoTerminalClientTest < ActiveSupport::TestCase
     Net::HTTP.define_singleton_method(:new) { |*| http }
     yield
   ensure
-    Net::HTTP.define_singleton_method(:new, original)
+    Net::HTTP.define_singleton_method(:new, original) if original
   end
 end
