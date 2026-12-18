@@ -15,7 +15,7 @@ Rails assessment, ingestion, dashboard, API, worker, and MCP changes, plus tests
 
 ## Judgment calls
 
-- Default TTL is 180 seconds because the refresh job can revisit the newest five pools about once a minute and only five older pools per minute. A longer TTL would hide that limit.
+- Default TTL is 180 seconds because the refresh job can revisit the newest five pools about once a minute and only five older pools per minute. A longer TTL would hide that limit. Confirmed as the current product default on 18 Dec 2026.
 - Observation time is the successful fetch time. GeckoTerminal's `pool_created_at` is a different fact.
 - Legacy rows without `observed_at` are unavailable instead of being backfilled.
 - Development Action Cable uses Redis so a separate worker can reach the browser. Tests still use the test adapter.
@@ -23,7 +23,6 @@ Rails assessment, ingestion, dashboard, API, worker, and MCP changes, plus tests
 
 ## Still needs a human
 
-- Confirm the 180 second default matches the product's tolerance for stale liquidity data.
 - Review the identity migration on a copy of real data before production. Rollback cannot restore an address-only unique index after two networks share an address.
 - Re-run the benchmark on the hardware you want to talk about. The committed procedure is not itself a measurement.
 - A green GitHub Actions run has to be observed on the hosted workflow. A workflow file is not that run.
