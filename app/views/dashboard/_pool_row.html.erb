@@ -1,7 +1,7 @@
 <% assessment = local_assigns[:assessment] || assessment_for(pool) %>
 <% surface = local_assigns.fetch(:surface, "live") %>
+<% tone = assessment_tone(assessment) %>
 <tr id="pool-<%= surface %>-<%= pool.dom_token %>"
-    class="transition-colors duration-150 border-b border-glass-light"
     data-controller="row-flash"
     data-pool-key="<%= pool.identity_key %>"
     data-observed-at="<%= PoolAssessment.iso(assessment.observed_at) %>"
@@ -10,35 +10,25 @@
     data-surface="<%= surface %>"
     data-demo="<%= demo_data?(pool, assessment) %>"
     <% if local_assigns[:insert_into].present? %>data-insert-into="<%= insert_into %>"<% end %>
-    data-testid="pool-<%= surface %>">
-  <td class="py-3 px-4">
-    <a href="https://www.geckoterminal.com/<%= pool.network_id %>/pools/<%= pool.pool_address %>" target="_blank" rel="noopener noreferrer" class="block hover:opacity-80 transition-opacity">
-      <span class="font-bold text-sm text-slate-200 block truncate" style="max-width: 200px;"><%= pool.pool_name.presence || "Unknown Pool" %></span>
-      <% if demo_data?(pool, assessment) %>
-        <span data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</span>
-      <% end %>
-      <span class="font-mono text-xs text-slate-400 truncate block mt-0.5" style="max-width: 220px;"><%= pool.pool_address %></span>
+    data-testid="pool-<%= surface %>"
+    style="<%= life_style(assessment) %>">
+  <td>
+    <a class="pool-link" href="<%= gecko_pool_url(pool) %>" target="_blank" rel="noopener noreferrer" title="Open on GeckoTerminal">
+      <span class="pool-name"><%= pool_label(pool) %></span>
     </a>
+    <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
   </td>
-  <td class="py-3 px-4">
-    <span class="font-mono text-slate-500 uppercase label-xs"><%= pool.network_id %></span>
+  <td><span class="net"><%= network_name(pool.network_id) %></span></td>
+  <td class="r"><span data-field="score" class="score" data-tone="<%= tone %>"><%= current_score_label(assessment) %></span></td>
+  <td>
+    <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
+    <%= render "shared/signals", assessment: assessment %>
   </td>
-  <td class="py-3 px-4 text-right">
-    <span data-field="volume" class="font-mono text-xs text-slate-300 tabular-nums"><%= assessment.fresh? ? "$#{number_with_delimiter(assessment.volume_usd.to_f.round(0))}" : "—" %></span>
+  <td>
+    <%= render "shared/life", assessment: assessment %>
+    <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
+    <p data-field="historical" class="note<%= ' hidden' unless historical_note(assessment) %>"><%= historical_note(assessment) %></p>
   </td>
-  <td class="py-3 px-4 text-right">
-    <span data-field="liquidity" class="font-mono text-xs text-slate-300 tabular-nums"><%= assessment.fresh? ? "$#{number_with_delimiter(assessment.reserve_in_usd.to_f.round(0))}" : "—" %></span>
-  </td>
-  <td class="py-3 px-4 text-center">
-    <span data-field="score" class="font-mono text-sm font-bold tabular-nums <%= score_text_class(assessment) %>"><%= current_score_label(assessment) %></span>
-  </td>
-  <td class="py-3 px-4 text-center">
-    <span data-field="status" class="font-bold uppercase rounded-full label-xxs px-2 py-0.5 <%= status_badge_class(assessment) %>"><%= current_status_label(assessment) %></span>
-    <p data-field="note" class="text-[10px] text-slate-500 mt-1 max-w-[220px] mx-auto"><%= freshness_note(assessment) %></p>
-    <% if historical_note(assessment) %>
-      <p data-field="historical" class="text-[10px] text-slate-500 mt-1"><%= historical_note(assessment) %></p>
-    <% else %>
-      <p data-field="historical" class="text-[10px] text-slate-500 mt-1 hidden"></p>
-    <% end %>
-  </td>
+  <td class="r" data-field="volume"><%= current_usd(assessment, :volume_usd) %></td>
+  <td class="r" data-field="liquidity"><%= current_usd(assessment, :reserve_in_usd) %></td>
 </tr>

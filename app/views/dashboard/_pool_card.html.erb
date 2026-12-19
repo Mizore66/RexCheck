@@ -1,7 +1,8 @@
 <% assessment = local_assigns[:assessment] || assessment_for(pool) %>
 <% surface = local_assigns.fetch(:surface, "live") %>
-<div id="pool-card-<%= surface %>-<%= pool.dom_token %>"
-     class="bg-slate-900 border border-slate-800 rounded-xl p-5"
+<% tone = assessment_tone(assessment) %>
+<article id="pool-card-<%= surface %>-<%= pool.dom_token %>"
+     class="reading"
      data-pool-key="<%= pool.identity_key %>"
      data-observed-at="<%= PoolAssessment.iso(assessment.observed_at) %>"
      data-expires-at="<%= PoolAssessment.iso(assessment.expires_at) %>"
@@ -9,28 +10,27 @@
      data-surface="card-<%= surface %>"
      data-demo="<%= demo_data?(pool, assessment) %>"
      <% if local_assigns[:insert_into].present? %>data-insert-into="<%= insert_into %>"<% end %>
-     data-testid="pool-card-<%= surface %>">
-  <div class="flex items-center justify-between mb-3">
-    <div class="flex items-center gap-2">
-      <span data-field="status" class="px-2 py-0.5 text-[10px] font-bold uppercase rounded border <%= status_badge_class(assessment) %>"><%= current_status_label(assessment) %></span>
-      <span class="text-xs text-slate-500 font-mono"><%= pool.network_id %></span>
+     data-testid="pool-card-<%= surface %>"
+     style="<%= life_style(assessment) %>">
+  <div class="reading__top">
+    <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
+    <span class="net"><%= network_name(pool.network_id) %></span>
+  </div>
+  <div class="reading__id">
+    <div>
+      <a class="pool-link" href="<%= gecko_pool_url(pool) %>" target="_blank" rel="noopener noreferrer" title="Open on GeckoTerminal">
+        <span class="pool-name"><%= pool_label(pool) %></span>
+      </a>
+      <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
     </div>
-    <span data-field="score" class="text-4xl font-bold font-mono tabular-nums <%= score_text_class(assessment) %>"><%= current_score_label(assessment) %></span>
+    <span data-field="score" class="score" data-tone="<%= tone %>"><%= current_score_label(assessment) %></span>
   </div>
-  <p class="font-mono text-sm text-slate-200 truncate"><%= pool.pool_name.presence || "Unknown Pool" %></p>
-  <% if demo_data?(pool, assessment) %>
-    <p data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</p>
-  <% end %>
-  <p class="font-mono text-xs text-slate-400 truncate"><%= pool.pool_address %></p>
-  <div class="grid grid-cols-2 gap-3 mt-3">
-    <p class="font-mono text-sm text-slate-300">Vol <span data-field="volume"><%= assessment.fresh? ? "$#{number_with_delimiter(assessment.volume_usd.to_f.round(0))}" : "—" %></span></p>
-    <p class="font-mono text-sm text-slate-300">Liq <span data-field="liquidity"><%= assessment.fresh? ? "$#{number_with_delimiter(assessment.reserve_in_usd.to_f.round(0))}" : "—" %></span></p>
-  </div>
-  <p data-field="note" class="text-[10px] text-slate-500 mt-3"><%= freshness_note(assessment) %></p>
-  <p data-field="historical" class="text-[10px] text-slate-500 <%= historical_note(assessment) ? '' : 'hidden' %>"><%= historical_note(assessment) %></p>
-  <% if assessment.fresh? && assessment.flags.any? %>
-    <p data-field="flags" class="text-[10px] font-mono text-slate-400 mt-2"><%= assessment.flags.join(", ") %></p>
-  <% else %>
-    <p data-field="flags" class="text-[10px] font-mono text-slate-400 mt-2 hidden"></p>
-  <% end %>
-</div>
+  <%= render "shared/life", assessment: assessment %>
+  <dl class="reading__stats">
+    <div><dt>24h volume</dt><dd data-field="volume"><%= current_usd(assessment, :volume_usd) %></dd></div>
+    <div><dt>Liquidity</dt><dd data-field="liquidity"><%= current_usd(assessment, :reserve_in_usd) %></dd></div>
+  </dl>
+  <%= render "shared/signals", assessment: assessment %>
+  <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
+  <p data-field="historical" class="note<%= ' hidden' unless historical_note(assessment) %>"><%= historical_note(assessment) %></p>
+</article>

@@ -1,0 +1,12 @@
+<%# What a person should know besides the score: advice, risk flags, and
+    whether refreshes are failing. The freshness controller clears advice and
+    flags when the reading expires. %>
+<% advice = advice_label(assessment) %>
+<% flags = assessment.fresh? ? Array(assessment.flags) : [] %>
+<p data-field="advice" class="advice<%= ' hidden' unless advice %>"><%= advice %></p>
+<div data-field="flags" class="flags<%= ' hidden' if flags.empty? %>" aria-label="Risk flags">
+  <% flags.each do |flag| %><span class="flag"><%= flag_label(flag) %></span><% end %>
+</div>
+<% if assessment.degraded_refresh %>
+  <p class="delayed" title="<%= assessment.degraded_refresh_reason %>">Refresh delayed, this pool may be out of date</p>
+<% end %>

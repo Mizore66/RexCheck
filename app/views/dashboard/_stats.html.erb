@@ -1,30 +1,26 @@
-<div class="stats-grid mb-6" id="dashboard_stats_container">
-  <div class="glass-card p-5 sentinel-card">
-    <p class="text-slate-500 uppercase tracking-widest label-xs">Pools tracked</p>
-    <p class="text-3xl font-bold font-mono tabular-nums text-white mt-2" data-count="total"><%= stats[:total_pools] %></p>
-    <p class="text-slate-600 font-mono label-xs mt-1">Each pool counted once</p>
+<%# The signal band. Replaced whole by the dashboard_stats broadcast; the
+    freshness controller recounts it from the manifest every tick. %>
+<% bars = { safe: stats[:safe_count], warning: stats[:warning_count], danger: stats[:danger_count], stale: stats[:stale_count], unavailable: stats[:unavailable_count] } %>
+<section class="band" id="dashboard_stats_container" aria-labelledby="band-headline">
+  <h1 class="band__headline" id="band-headline">
+    <span class="num" data-count="fresh"><%= stats[:fresh_count] %></span> of <span class="num" data-count="total"><%= stats[:total_pools] %></span> pools have a current reading.
+  </h1>
+
+  <p class="band__sub">A reading expires <%= ttl_phrase %> after it is observed. Pools are rechecked in rotation, so some go stale between checks. A stale or missing reading is not an assessment and never counts as safe.</p>
+
+  <div class="meter" aria-hidden="true">
+    <% bars.each do |key, value| %>
+      <span class="meter__seg" data-bar="<%= key %>" style="flex-grow: <%= value.to_i %>"></span>
+    <% end %>
   </div>
 
-  <div class="glass-card p-5 sentinel-card">
-    <p class="text-slate-500 uppercase tracking-widest label-xs">Current assessments</p>
-    <p class="text-3xl font-bold font-mono tabular-nums text-emerald-300 mt-2" data-count="fresh"><%= stats[:fresh_count] %></p>
-    <p class="text-slate-600 font-mono label-xs mt-1">
-      <span data-count="safe"><%= stats[:safe_count] %></span> safe ·
-      <span data-count="warning"><%= stats[:warning_count] %></span> warning ·
-      <span data-count="danger"><%= stats[:danger_count] %></span> danger
-    </p>
-  </div>
-
-  <div class="glass-card p-5 sentinel-card">
-    <p class="text-slate-500 uppercase tracking-widest label-xs">Not current</p>
-    <p class="text-3xl font-bold font-mono tabular-nums text-slate-200 mt-2">
-      <span data-count="stale"><%= stats[:stale_count] %></span>
-      <span class="text-base text-slate-500">stale</span>
-    </p>
-    <p class="text-slate-600 font-mono label-xs mt-1">
-      <span data-count="unavailable"><%= stats[:unavailable_count] %></span> with no data
-    </p>
-  </div>
+  <dl class="tally">
+    <div><dt><span class="swatch" data-tone="safe"></span>Safe</dt><dd data-count="safe"><%= stats[:safe_count] %></dd></div>
+    <div><dt><span class="swatch" data-tone="warning"></span>Warning</dt><dd data-count="warning"><%= stats[:warning_count] %></dd></div>
+    <div><dt><span class="swatch" data-tone="danger"></span>Danger</dt><dd data-count="danger"><%= stats[:danger_count] %></dd></div>
+    <div><dt><span class="swatch" data-tone="stale"></span>Stale</dt><dd data-count="stale"><%= stats[:stale_count] %></dd></div>
+    <div><dt><span class="swatch" data-tone="none"></span>No data</dt><dd data-count="unavailable"><%= stats[:unavailable_count] %></dd></div>
+  </dl>
 
   <script type="application/json" id="assessment-manifest"><%= raw json_escape(stats[:manifest].to_json) %></script>
-</div>
+</section>

@@ -14,6 +14,12 @@ const missingPool = fixtures.pools.unavailable;
 const demoPool = fixtures.pools.demo;
 const newPool = fixtures.pools.newcomer;
 
+// Rows and cards are found by their identity, network plus address, which
+// lives in data-pool-key. The page itself no longer prints raw addresses.
+function pool(page, testId, network, poolAddress) {
+  return page.locator(`[data-testid='${testId}'][data-pool-key='${network}:${poolAddress}']`);
+}
+
 function writeClock(stamp) {
   fs.mkdirSync(path.dirname(clockPath), { recursive: true });
   fs.writeFileSync(clockPath, `${stamp}\n`);
@@ -54,7 +60,7 @@ test("open page expires without a reload and recovers from a real update", async
   await page.clock.install({ time: new Date("2026-06-01T12:01:59Z") });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const ethRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  const ethRow = pool(page, "pool-live", "eth", address);
   await expect(ethRow.first()).toContainText("SAFE");
   await page.screenshot({ path: path.join(shots, "fresh.png") });
 
@@ -118,7 +124,7 @@ test("token page goes partial, then none, then fresh without a reload", async ({
   await expect(page.getByTestId("token-coverage")).toContainText("Partial coverage");
   await expect(page.getByTestId("token-recommendation")).toContainText("TRADE WITH CAUTION");
 
-  const ethCard = page.locator("[data-testid='analyze-pool']").filter({ hasText: address }).filter({ hasText: "ETH" });
+  const ethCard = pool(page, "analyze-pool", "eth", address);
   writeClock("2026-06-01T12:02:00Z");
   await page.clock.setSystemTime(new Date("2026-06-01T12:02:00Z"));
   await expect(ethCard.first()).toContainText("STALE");
@@ -143,7 +149,7 @@ test("a missed broadcast is picked up when the page reconnects", async ({ page }
   writeClock("2026-06-01T12:02:00Z");
   await page.routeWebSocket(/cable/, (socket) => socket.close());
   await page.goto("/");
-  const ethRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  const ethRow = pool(page, "pool-live", "eth", address);
   await expect(ethRow.first()).toContainText("STALE");
   writeClock("2026-06-01T12:02:10Z");
   rails("script/e2e_recover.rb");
@@ -159,12 +165,12 @@ test("main fixtures show fresh, stale, unavailable, demo, and a new pool", async
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
 
-  const freshRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  const freshRow = pool(page, "pool-live", "eth", address);
   await expect(freshRow.first()).toContainText("SAFE");
-  await expect(page.getByTestId("pool-live").filter({ hasText: stalePool.address }).first()).toContainText("STALE");
-  await expect(page.getByTestId("pool-live").filter({ hasText: missingPool.address }).first()).toContainText("NO DATA");
-  await expect(page.getByTestId("pool-live").filter({ hasText: demoPool.address }).getByTestId("demo-label")).toBeVisible();
-  const solRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "solana" });
+  await expect(pool(page, "pool-live", stalePool.network, stalePool.address).first()).toContainText("STALE");
+  await expect(pool(page, "pool-live", missingPool.network, missingPool.address).first()).toContainText("NO DATA");
+  await expect(pool(page, "pool-live", demoPool.network, demoPool.address).getByTestId("demo-label")).toBeVisible();
+  const solRow = pool(page, "pool-live", "solana", address);
   await expect(solRow.first()).toBeVisible();
 
   const demo = await request.get(`/api/v1/mcp/pool_status?address=${demoPool.address}&network=${demoPool.network}`);
@@ -185,8 +191,8 @@ test("main fixtures show fresh, stale, unavailable, demo, and a new pool", async
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(`#pool-card-live-${newKey}`)).toBeVisible();
-  await expect(page.getByTestId("pool-card-live").filter({ hasText: stalePool.address }).first()).toContainText("STALE");
-  await expect(page.getByTestId("pool-card-live").filter({ hasText: demoPool.address }).getByTestId("demo-label")).toBeVisible();
+  await expect(pool(page, "pool-card-live", stalePool.network, stalePool.address).first()).toContainText("STALE");
+  await expect(pool(page, "pool-card-live", demoPool.network, demoPool.address).getByTestId("demo-label")).toBeVisible();
 });
 
 test("narrow viewport shows the same stale state as text", async ({ page }) => {
@@ -195,7 +201,7 @@ test("narrow viewport shows the same stale state as text", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByTestId("pool-cards-live")).toBeVisible();
-  await expect(page.getByTestId("pool-card-live").filter({ hasText: address }).filter({ hasText: "eth" }).first()).toContainText("STALE");
+  await expect(pool(page, "pool-card-live", "eth", address).first()).toContainText("STALE");
   await expect(page.getByTestId("pool-card-live").filter({ hasText: missingPool.name })).toContainText("NO DATA");
   await page.screenshot({ path: path.join(shots, "narrow.png") });
 });

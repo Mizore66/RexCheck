@@ -1,28 +1,29 @@
 <% pools = local_assigns.fetch(:pools) %>
 <% container_id = local_assigns[:container_id] %>
 <% surface = local_assigns.fetch(:surface, "live") %>
-<% empty_message = local_assigns.fetch(:empty_message, "No pool data available yet.") %>
+<% empty_message = local_assigns.fetch(:empty_message, "No pool data yet.") %>
 
-<div id="<%= local_assigns[:cards_id] %>" class="md:hidden space-y-3 p-4" data-testid="pool-cards-<%= surface %>">
+<div id="<%= local_assigns[:cards_id] %>" class="cards show-narrow" data-testid="pool-cards-<%= surface %>">
   <% if pools.any? %>
     <% pools.each do |pool| %>
       <%= render partial: "dashboard/pool_card", locals: { pool: pool, surface: surface } %>
     <% end %>
   <% else %>
-    <p data-empty-state="true" class="text-slate-500 font-mono text-xs text-center py-8"><%= empty_message %></p>
+    <p data-empty-state="true" class="empty"><%= empty_message %></p>
   <% end %>
 </div>
 
-<div class="hidden md:block overflow-x-auto">
-  <table class="w-full">
+<div class="table-wrap show-wide">
+  <table class="readings">
     <thead>
-      <tr class="border-b border-glass-light">
-        <th class="py-2 px-4 text-left text-slate-600 uppercase tracking-widest label-xxs">Pool</th>
-        <th class="py-2 px-4 text-left text-slate-600 uppercase tracking-widest label-xxs">Network</th>
-        <th class="py-2 px-4 text-right text-slate-600 uppercase tracking-widest label-xxs">Volume (24h)</th>
-        <th class="py-2 px-4 text-right text-slate-600 uppercase tracking-widest label-xxs">Liquidity</th>
-        <th class="py-2 px-4 text-center text-slate-600 uppercase tracking-widest label-xxs">Score</th>
-        <th class="py-2 px-4 text-center text-slate-600 uppercase tracking-widest label-xxs">Status</th>
+      <tr>
+        <th scope="col">Pool</th>
+        <th scope="col">Network</th>
+        <th scope="col" class="r">Score</th>
+        <th scope="col">Status and advice</th>
+        <th scope="col">Time left</th>
+        <th scope="col" class="r">24h volume</th>
+        <th scope="col" class="r">Liquidity</th>
       </tr>
     </thead>
     <tbody id="<%= container_id if container_id.present? %>">
@@ -31,11 +32,7 @@
           <%= render partial: "dashboard/pool_row", locals: { pool: pool, surface: surface } %>
         <% end %>
       <% else %>
-        <tr data-empty-state="true">
-          <td colspan="6" class="py-12 text-center">
-            <p class="text-slate-600 font-mono label-xs"><%= empty_message %></p>
-          </td>
-        </tr>
+        <tr data-empty-state="true"><td colspan="7" class="empty"><%= empty_message %></td></tr>
       <% end %>
     </tbody>
   </table>

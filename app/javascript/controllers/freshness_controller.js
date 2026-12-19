@@ -59,34 +59,53 @@ export default class extends Controller {
     this.element.querySelectorAll("[data-expires-at]").forEach((node) => {
       if (node.dataset.freshness !== "fresh") return
       const expires = Date.parse(node.dataset.expiresAt || "")
-      if (Number.isNaN(expires) || now < expires) return
-      this.markStale(node)
+      if (Number.isNaN(expires)) return
+      if (now >= expires) {
+        this.markStale(node)
+        return
+      }
+      this.drain(node, expires, now)
     })
     this.recomputeCounts(now)
     this.recomputeToken()
   }
 
+  // Shelf life runs from observed_at to expires_at, both from the server.
+  drain(node, expires, now) {
+    const observed = Date.parse(node.dataset.observedAt || "")
+    const span = expires - observed
+    const left = Math.max(0, expires - now)
+    if (!Number.isNaN(observed) && span > 0) {
+      node.style.setProperty("--life", String(Math.min(1, left / span)))
+    }
+    const seconds = Math.ceil(left / 1000)
+    const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+    this.setField(node, "countdown", text)
+  }
+
   markStale(node) {
     node.dataset.freshness = "stale"
+    node.style.setProperty("--life", "0")
     this.setField(node, "score", "—")
     this.setField(node, "status", "STALE")
     this.setField(node, "volume", "—")
     this.setField(node, "liquidity", "—")
-    const note = node.querySelector("[data-field='note']")
-    if (note) note.textContent = "Stale · not a current assessment"
-    const flags = node.querySelector("[data-field='flags']")
-    if (flags) {
+    this.setField(node, "countdown", "Expired")
+    node.querySelectorAll("[data-field='note']").forEach((note) => {
+      note.textContent = "Stale, not a current assessment."
+    })
+    node.querySelectorAll("[data-field='advice']").forEach((advice) => {
+      advice.textContent = ""
+      advice.classList.add("hidden")
+    })
+    node.querySelectorAll("[data-field='flags']").forEach((flags) => {
       flags.textContent = ""
       flags.classList.add("hidden")
-    }
-    node.querySelectorAll("[data-field='status'], [data-field='score']").forEach((el) => {
-      el.classList.remove("badge-safe", "badge-warning", "badge-danger", "score-safe", "score-warning", "score-danger", "text-emerald-400", "text-amber-400", "text-rose-500")
-      el.classList.add(el.dataset.field === "score" ? "score-unknown" : "badge-unknown")
     })
-    if (node.dataset.surface === "heatmap") {
-      node.classList.remove("heatmap-safe", "heatmap-warning", "heatmap-danger", "heatmap-empty")
-      node.classList.add("heatmap-stale")
-    }
+    if (node.dataset.tone) node.dataset.tone = "stale"
+    node.querySelectorAll("[data-tone]").forEach((el) => {
+      el.dataset.tone = "stale"
+    })
   }
 
   setField(node, field, value) {
@@ -125,6 +144,9 @@ export default class extends Controller {
     Object.entries(counts).forEach(([key, value]) => {
       this.element.querySelectorAll(`[data-count='${key}']`).forEach((el) => {
         el.textContent = String(value)
+      })
+      this.element.querySelectorAll(`[data-bar='${key}']`).forEach((el) => {
+        el.style.flexGrow = String(value)
       })
     })
   }
@@ -166,7 +188,7 @@ export default class extends Controller {
       DANGER: "DO NOT TRADE"
     }[status] || "No current recommendation")
 
-    const networks = [...new Set(fresh.map((card) => card.dataset.network).filter(Boolean))].sort()
+    const networks = [...new Set(fresh.map((card) => card.dataset.networkName || card.dataset.network).filter(Boolean))].sort()
     let coverageText = `${eligible} of ${total} pools are current.`
     if (coverage === "partial") coverageText += " Partial coverage. Excluded pools are not in the average."
     if (coverage === "none") coverageText += " No current assessment."
@@ -191,6 +213,7 @@ export default class extends Controller {
 
     summary.dataset.freshness = freshness
     summary.dataset.coverage = coverage
+    summary.dataset.tone = { SAFE: "safe", WARNING: "warning", DANGER: "danger", STALE: "stale" }[status] || "none"
     this.setField(summary, "status", status)
     this.setField(summary, "coverage", coverageText)
     this.setField(summary, "recommendation", recommendation)
@@ -198,7 +221,12 @@ export default class extends Controller {
     this.setField(summary, "range", `Range: ${min == null ? "—" : min}–${max == null ? "—" : max}`)
     const flagNode = summary.querySelector("[data-field='flags']")
     if (flagNode) {
-      flagNode.textContent = flags.join(" ")
+      flagNode.replaceChildren(...flags.map((flag) => {
+        const chip = document.createElement("span")
+        chip.className = "flag"
+        chip.textContent = flag
+        return chip
+      }))
       flagNode.classList.toggle("hidden", flags.length === 0)
     }
   }

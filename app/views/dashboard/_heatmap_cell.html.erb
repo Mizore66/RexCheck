@@ -1,6 +1,8 @@
 <% assessment = local_assigns[:assessment] || assessment_for(pool) %>
+<% tone = assessment_tone(assessment) %>
 <div id="heatmap-<%= pool.dom_token %>"
-     class="heatmap-cell <%= heatmap_cell_class(assessment) %> relative"
+     class="tile"
+     data-tone="<%= tone %>"
      data-pool-key="<%= pool.identity_key %>"
      data-observed-at="<%= PoolAssessment.iso(assessment.observed_at) %>"
      data-expires-at="<%= PoolAssessment.iso(assessment.expires_at) %>"
@@ -9,17 +11,16 @@
      data-demo="<%= demo_data?(pool, assessment) %>"
      <% if local_assigns[:insert_into].present? %>data-insert-into="<%= insert_into %>"<% end %>
      data-testid="heatmap-cell">
-  <span class="sr-only"><%= pool.network_id %> <%= pool.pool_address %> <%= current_status_label(assessment) %></span>
-  <div class="heatmap-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-56 p-2 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-50 pointer-events-none">
-    <div class="text-xs font-bold text-white mb-1 truncate"><%= pool.pool_name.presence || "Unknown Pool" %></div>
-    <% if demo_data?(pool, assessment) %>
-      <div data-testid="demo-label" class="text-[10px] font-mono uppercase text-slate-400">Demo data</div>
-    <% end %>
-    <div class="flex justify-between text-xs font-mono gap-2">
-      <span class="text-slate-500"><%= pool.network_id %></span>
-      <span data-field="status"><%= current_status_label(assessment) %></span>
-      <span data-field="score" class="text-white"><%= current_score_label(assessment) %></span>
-    </div>
-    <p data-field="note" class="text-[10px] text-slate-400 mt-1"><%= freshness_note(assessment) %></p>
+  <span aria-hidden="true" data-field="score"><%= current_score_label(assessment) %></span>
+  <div class="tile__tip">
+    <p class="readout__name"><%= pool_label(pool) %></p>
+    <p class="readout__row">
+      <span class="net"><%= network_name(pool.network_id) %></span>
+      <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
+      <span>Score <span data-field="score"><%= current_score_label(assessment) %></span></span>
+      <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
+    </p>
+    <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
   </div>
+  <span class="sr-only"><%= pool_label(pool) %>, <%= network_name(pool.network_id) %>: <span data-field="status"><%= current_status_label(assessment) %></span></span>
 </div>

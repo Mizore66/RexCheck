@@ -33,6 +33,12 @@ function rails(script) {
   });
 }
 
+// Rows and cards are found by their identity, network plus address, which
+// lives in data-pool-key. The page itself no longer prints raw addresses.
+function pool(page, testId, network, poolAddress) {
+  return page.locator(`[data-testid='${testId}'][data-pool-key='${network}:${poolAddress}']`);
+}
+
 async function shot(page, name) {
   await page.screenshot({ path: path.join(shots, name) });
 }
@@ -49,15 +55,15 @@ test("reviewer demo of expiry, recovery, and the token page", async ({ page }) =
   await page.clock.install({ time: new Date(fixtures.times.open) });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const freshRow = page.getByTestId("pool-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  const freshRow = pool(page, "pool-live", "eth", address);
   await expect(freshRow.first()).toContainText("SAFE");
   await expect(freshRow.getByTestId("demo-label")).toBeVisible();
   await freshRow.first().scrollIntoViewIfNeeded();
   await shot(page, "desktop-fresh.png");
   await page.waitForTimeout(holdMs);
 
-  await page.getByTestId("pool-live").filter({ hasText: missingPool.address }).first().scrollIntoViewIfNeeded();
-  await expect(page.getByTestId("pool-live").filter({ hasText: missingPool.address }).first()).toContainText("NO DATA");
+  await pool(page, "pool-live", missingPool.network, missingPool.address).first().scrollIntoViewIfNeeded();
+  await expect(pool(page, "pool-live", missingPool.network, missingPool.address).first()).toContainText("NO DATA");
   await shot(page, "desktop-unavailable.png");
   await page.waitForTimeout(holdMs);
 
@@ -83,7 +89,7 @@ test("reviewer demo of expiry, recovery, and the token page", async ({ page }) =
   await page.waitForTimeout(holdMs);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobileCard = page.getByTestId("pool-card-live").filter({ hasText: address }).filter({ hasText: "eth" });
+  const mobileCard = pool(page, "pool-card-live", "eth", address);
   await expect(mobileCard.first()).toContainText("STALE");
   await mobileCard.first().scrollIntoViewIfNeeded();
   await mobileCard.first().screenshot({ path: path.join(shots, "mobile-card-stale.png") });
