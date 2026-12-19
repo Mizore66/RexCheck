@@ -1,0 +1,12 @@
+<%# Shelf life of one reading. The freshness controller drains it every tick. %>
+<%
+  remaining = assessment.fresh? ? [(assessment.expires_at - (local_assigns[:at] || Time.current)).to_i, 0].max : nil
+  left = if remaining then format("%d:%02d", remaining / 60, remaining % 60)
+         elsif assessment.stale? then "Expired"
+         else "—"
+         end
+%>
+<div class="life" aria-hidden="true">
+  <span class="life__track"><span class="life__fill"></span></span>
+  <span class="life__left" data-field="countdown"><%= left %></span>
+</div>

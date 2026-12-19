@@ -1,99 +1,74 @@
+<% content_for :title, (@result ? "#{@result[:symbol]} token check" : "Token check") %>
+<% picked = params[:symbol].to_s.strip.upcase %>
 <div id="analyze"
+     class="stack"
      data-controller="freshness"
      data-symbol="<%= params[:symbol].to_s.upcase %>"
      data-server-time="<%= (@assessed_at || Time.current).utc.iso8601 %>">
-  <!-- Header -->
-  <div class="mb-8">
-    <h2 class="text-2xl font-bold text-slate-100 tracking-tight">Token Analysis</h2>
-    <p class="text-sm text-slate-400 mt-1">Query any token symbol to see aggregated pool health across all networks</p>
-  </div>
 
-  <!-- Search Bar -->
-  <%= form_with url: analyze_path, method: :get, local: true, class: "mb-8" do |f| %>
-    <div class="flex gap-3 items-center">
-      <div class="relative flex-1 max-w-md">
-        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-          </svg>
-        </div>
+  <section class="lookup" aria-labelledby="lookup-title">
+    <h1 class="lookup__title" id="lookup-title">Token check</h1>
+    <p class="lede">Every tracked pool that trades a token, averaged into one score. Only current readings count toward the average.</p>
+
+    <%= form_with url: analyze_path, method: :get, local: true, class: "lookup__form", role: "search" do |f| %>
+      <div class="field">
+        <%= f.label :symbol, "Token symbol" %>
         <%= f.text_field :symbol,
             value: params[:symbol],
-            placeholder: "e.g. ETH, SOL, USDC, WBTC",
+            placeholder: "ETH, SOL, USDC…",
             autocomplete: "off",
-            class: "w-full bg-slate-900 border border-slate-700 rounded-lg py-2.5 pl-9 pr-4 text-sm font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50 transition-colors" %>
+            autocapitalize: "characters",
+            spellcheck: false,
+            required: true %>
       </div>
-      <%= f.submit "Analyze",
-          class: "px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-lg transition-colors duration-200 cursor-pointer" %>
-    </div>
+      <%= f.submit "Check token", name: nil, class: "btn" %>
+    <% end %>
 
     <% if @available_tokens.any? %>
-      <div class="mt-3 flex flex-wrap gap-1.5 items-center">
-        <span class="text-xs text-slate-600 font-mono mr-1">Quick:</span>
+      <ul class="chips" aria-label="Tracked tokens">
+        <li class="chips__label" aria-hidden="true">Tracked:</li>
         <% @available_tokens.each do |token| %>
-          <a href="<%= analyze_path(symbol: token) %>"
-             class="px-2 py-0.5 text-[11px] font-mono rounded border border-slate-700 text-slate-400 hover:border-emerald-700 hover:text-emerald-400 transition-colors <%= params[:symbol]&.upcase == token ? 'border-emerald-700 text-emerald-400 bg-emerald-900/20' : 'bg-slate-900' %>">
-            <%= token %>
-          </a>
+          <li><a class="chip" translate="no" href="<%= analyze_path(symbol: token) %>"<% if picked == token %> aria-current="true"<% end %>><%= token %></a></li>
         <% end %>
-      </div>
+      </ul>
     <% end %>
-  <% end %>
+  </section>
 
   <% if @result %>
     <%= turbo_stream_from "pools_grid" %>
     <%= render partial: "analyze/summary", locals: { result: @result } %>
 
-    <div class="mb-4 flex items-center justify-between">
-      <h4 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Pool Breakdown</h4>
-      <span class="text-xs text-slate-500 font-mono"><%= @analyzed_pools.size %> pool<%= @analyzed_pools.size == 1 ? "" : "s" %> found</span>
-    </div>
-
-    <div id="analyze-pools" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="analyze-pools">
-      <% @analyzed_pools.each do |pool| %>
-        <%= render partial: "analyze/pool_card", locals: { pool: pool, assessment: assessment_for(pool, at: @assessed_at) } %>
-      <% end %>
-    </div>
+    <section aria-labelledby="breakdown-title" class="group">
+      <div class="section-head">
+        <h2 class="h2" id="breakdown-title">Pools trading <span translate="no"><%= @result[:symbol] %></span></h2>
+        <p class="quiet"><%= pluralize(@analyzed_pools.size, "pool") %> found</p>
+      </div>
+      <div id="analyze-pools" class="cards cards--grid" data-testid="analyze-pools">
+        <% @analyzed_pools.each do |pool| %>
+          <%= render partial: "analyze/pool_card", locals: { pool: pool, assessment: assessment_for(pool, at: @assessed_at) } %>
+        <% end %>
+      </div>
+    </section>
 
   <% elsif @not_found %>
-    <!-- Not Found -->
-    <div class="flex flex-col items-center justify-center py-16 text-center">
-      <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4">
-        <svg class="w-8 h-8 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
-        </svg>
-      </div>
-      <h3 class="text-lg font-semibold text-slate-300 mb-2">No pools found for <span class="font-mono text-emerald-400"><%= @not_found %></span></h3>
-      <p class="text-sm text-slate-500 max-w-sm">This token isn't tracked yet. Try one of the tokens listed above.</p>
-    </div>
+    <section class="sheet sheet--pad" aria-live="polite">
+      <h2 class="h2">No tracked pools trade <span translate="no"><%= @not_found %></span></h2>
+      <p class="lede">Check the spelling, or pick one of the tracked tokens above. A token appears here once the worker has observed a pool that trades it.</p>
+    </section>
 
   <% else %>
-    <!-- Default / Empty State -->
-    <div class="flex flex-col items-center justify-center py-20 text-center">
-      <div class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-6">
-        <svg class="w-10 h-10 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-        </svg>
+    <section class="sheet sheet--pad" aria-labelledby="scale-title">
+      <h2 class="h2" id="scale-title">How to read the score</h2>
+      <p class="lede">Each pool gets a health score from 0 to 100 while its reading is current. The token score is the average of its current pools.</p>
+      <div class="scale">
+        <div class="scale__bar" aria-hidden="true"><span></span><span></span><span></span></div>
+        <dl class="scale__keys">
+          <div><dt data-tone="danger">DANGER, 0–49</dt><dd>Do not trade</dd></div>
+          <div><dt data-tone="warning">WARNING, 50–79</dt><dd>Monitor closely</dd></div>
+          <div><dt data-tone="safe">SAFE, 80–100</dt><dd>Trade with caution</dd></div>
+        </dl>
       </div>
-      <h3 class="text-lg font-semibold text-slate-400 mb-2">Enter a token symbol to begin</h3>
-      <p class="text-sm text-slate-600 max-w-sm">Type a token symbol like <span class="font-mono text-slate-400">ETH</span> or <span class="font-mono text-slate-400">SOL</span> to see its aggregated pool health score, risk flags, and pool breakdown across all networks.</p>
-      <div class="mt-6 grid grid-cols-3 gap-3 text-left max-w-lg">
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-[10px] text-emerald-400 font-mono uppercase tracking-wider mb-1">SAFE</p>
-          <p class="text-2xl font-bold font-mono text-emerald-400">80–100</p>
-          <p class="text-xs text-slate-500 mt-1">Trade with caution</p>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-[10px] text-amber-400 font-mono uppercase tracking-wider mb-1">WARNING</p>
-          <p class="text-2xl font-bold font-mono text-amber-400">50–79</p>
-          <p class="text-xs text-slate-500 mt-1">Monitor closely</p>
-        </div>
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <p class="text-[10px] text-rose-500 font-mono uppercase tracking-wider mb-1">DANGER</p>
-          <p class="text-2xl font-bold font-mono text-rose-500">0–49</p>
-          <p class="text-xs text-slate-500 mt-1">Do not trade</p>
-        </div>
-      </div>
-    </div>
+      <p class="quiet scale__foot">A pool whose reading has expired is STALE and is left out of the average. A pool that has never reported shows NO DATA.</p>
+    </section>
   <% end %>
 </div>
