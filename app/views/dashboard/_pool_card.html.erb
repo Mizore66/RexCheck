@@ -14,13 +14,12 @@
      style="<%= life_style(assessment) %>">
   <div class="reading__top">
     <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
-    <span class="net" translate="no"><%= pool.network_id %></span>
+    <span class="net"><%= network_name(pool.network_id) %></span>
   </div>
   <div class="reading__id">
     <div>
       <a class="pool-link" href="<%= gecko_pool_url(pool) %>" target="_blank" rel="noopener noreferrer" title="Open on GeckoTerminal">
-        <span class="pool-name"><%= pool.pool_name.presence || "Unknown pool" %></span>
-        <span class="addr" translate="no"><%= pool.pool_address %></span>
+        <span class="pool-name"><%= pool_label(pool) %></span>
       </a>
       <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
     </div>
@@ -28,12 +27,10 @@
   </div>
   <%= render "shared/life", assessment: assessment %>
   <dl class="reading__stats">
-    <div><dt>Volume, 24h</dt><dd data-field="volume"><%= current_usd(assessment, :volume_usd) %></dd></div>
+    <div><dt>24h volume</dt><dd data-field="volume"><%= current_usd(assessment, :volume_usd) %></dd></div>
     <div><dt>Liquidity</dt><dd data-field="liquidity"><%= current_usd(assessment, :reserve_in_usd) %></dd></div>
   </dl>
+  <%= render "shared/signals", assessment: assessment %>
   <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
   <p data-field="historical" class="note<%= ' hidden' unless historical_note(assessment) %>"><%= historical_note(assessment) %></p>
-  <div data-field="flags" class="flags<%= ' hidden' unless assessment.fresh? && assessment.flags.any? %>">
-    <% if assessment.fresh? %><% assessment.flags.each do |flag| %><span class="flag"><%= flag %></span><% end %><% end %>
-  </div>
 </article>

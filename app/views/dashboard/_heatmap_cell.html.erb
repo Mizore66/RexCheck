@@ -13,14 +13,14 @@
      data-testid="heatmap-cell">
   <span aria-hidden="true" data-field="score"><%= current_score_label(assessment) %></span>
   <div class="tile__tip">
-    <p class="readout__name"><%= pool.pool_name.presence || "Unknown pool" %></p>
+    <p class="readout__name"><%= pool_label(pool) %></p>
     <p class="readout__row">
-      <span class="net" translate="no"><%= pool.network_id %></span>
+      <span class="net"><%= network_name(pool.network_id) %></span>
       <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
       <span>Score <span data-field="score"><%= current_score_label(assessment) %></span></span>
       <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
     </p>
     <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
   </div>
-  <span class="sr-only"><%= pool.pool_name.presence || "Unknown pool" %>, <%= pool.network_id %>: <span data-field="status"><%= current_status_label(assessment) %></span></span>
+  <span class="sr-only"><%= pool_label(pool) %>, <%= network_name(pool.network_id) %>: <span data-field="status"><%= current_status_label(assessment) %></span></span>
 </div>

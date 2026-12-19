@@ -64,14 +64,13 @@ Labels are sentence case. The only upper-case words are the status values themse
 ```
 ┌ RexCheck   Pools  Tokens                                   [theme] ┐
 ├──────────────────────── signal band (full bleed) ──────────────────┤
-│ 41 of 62 pools have a current reading.               Server clock  │
-│ ███████████▒▒▒▒▒▓▓░░░░  safe 24  warning 11  danger 6  stale 12 …  │
-├────────────────────────────────────┬───────────────────────────────┤
-│ Pool map: one tile per pool        │ Update history                │
-│ readout of the tile under pointer  │ (append-only, not counts)     │
-├────────────────────────────────────┴───────────────────────────────┤
-│ Pools  [Latest scans | Most liquid | eth | solana …]               │
-│ pool · network · score · status · shelf life ▓▓▓░ 1:12 · vol · liq │
+│ 3 of 5 pools have a current reading.                               │
+│ ███████████▒▒▒▒▒▓▓░░░░  safe 3  warning 0  danger 0  stale 1  …    │
+├────────────────────────────────────────────────────────────────────┤
+│ Pool map: one tile per pool, readout of the tile under the pointer │
+├────────────────────────────────────────────────────────────────────┤
+│ Pools  [Latest scans | Most liquid | Ethereum | Solana …]          │
+│ pool · network · score · status + advice + flags · time left · …   │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -83,4 +82,12 @@ Content is left-aligned on a 12-column grid that collapses to one column below 7
 - A state is never told by colour alone: every reading has its status word, and stale and missing readings also have a pattern.
 - Motion is functional only: the shelf-life bars drain, and a row that changes flashes once. Both stop under `prefers-reduced-motion`.
 - Keyboard: a skip link, visible focus rings in Signal, arrow keys inside the tab list.
-- The DOM contract the freshness controller and the tests rely on (`data-field`, `data-count`, `data-testid`, element ids) is part of the design and must be kept.
+- The DOM contract the freshness controller and the tests rely on (`data-field`, `data-count`, `data-testid`, `data-pool-key`, element ids) is part of the design and must be kept.
+
+## What a person sees, and what they don't
+
+The pages are for someone deciding whether to trade, not for whoever operates RexCheck. So:
+
+- Shown: pool name, network by its common name (Ethereum, not `eth`), score, status, advice (trade with caution, monitor closely, do not trade), risk flags in plain words, time left, 24-hour volume, liquidity, and a "Refresh delayed" tag when refreshes are failing.
+- Not shown: raw pool addresses (the pool name links to GeckoTerminal, where the address is; a pool with no name gets a short form such as `Pool 0x1a2b…9f3c`), the server clock, UTC expiry times for current readings (the countdown says it; screen readers still get the time), raw flag codes, raw refresh error text (kept as a hover title), the ingestion history log, and API endpoint paths. Agents use the API and its docs, not these pages.
+- Tests find a pool by `data-pool-key` (network and address), never by printed text.

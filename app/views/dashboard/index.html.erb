@@ -6,37 +6,33 @@
   <%= turbo_stream_from "dashboard_stats" %>
   <%= render partial: "dashboard/stats", locals: { stats: @stats } %>
 
-  <div class="board">
-    <section class="sheet" aria-labelledby="map-title">
-      <div class="sheet__head">
-        <div>
-          <h2 class="h2" id="map-title">Pool map</h2>
-          <p class="lede">One tile per pool, newest first. The number is the current score.</p>
-        </div>
-        <ul class="legend" aria-label="Legend">
-          <li><span class="swatch" data-tone="safe"></span>Safe</li>
-          <li><span class="swatch" data-tone="warning"></span>Warning</li>
-          <li><span class="swatch" data-tone="danger"></span>Danger</li>
-          <li><span class="swatch" data-tone="stale"></span>Stale</li>
-          <li><span class="swatch" data-tone="none"></span>No data</li>
-        </ul>
+  <section class="sheet" aria-labelledby="map-title">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="map-title">Pool map</h2>
+        <p class="lede">Every pool at a glance, newest first. The number is its current score.</p>
       </div>
+      <ul class="legend" aria-label="Legend">
+        <li><span class="swatch" data-tone="safe"></span>Safe</li>
+        <li><span class="swatch" data-tone="warning"></span>Warning</li>
+        <li><span class="swatch" data-tone="danger"></span>Danger</li>
+        <li><span class="swatch" data-tone="stale"></span>Stale</li>
+        <li><span class="swatch" data-tone="none"></span>No data</li>
+      </ul>
+    </div>
 
-      <div id="heatmap_grid"
-           class="map"
-           data-testid="heatmap"
-           data-action="mouseover->dashboard#inspect">
-        <% @pools.first(60).each do |pool| %>
-          <%= render partial: "dashboard/heatmap_cell", locals: { pool: pool, assessment: assessment_for(pool, at: @assessed_at) } %>
-        <% end %>
-      </div>
-      <div class="readout" data-dashboard-target="readout" aria-hidden="true">
-        <p class="quiet">Point at a tile to read it here. Every pool is also listed in the table below.</p>
-      </div>
-    </section>
-
-    <%= render partial: "dashboard/telemetry" %>
-  </div>
+    <div id="heatmap_grid"
+         class="map"
+         data-testid="heatmap"
+         data-action="mouseover->dashboard#inspect">
+      <% @pools.first(60).each do |pool| %>
+        <%= render partial: "dashboard/heatmap_cell", locals: { pool: pool, assessment: assessment_for(pool, at: @assessed_at) } %>
+      <% end %>
+    </div>
+    <div class="readout" data-dashboard-target="readout" aria-hidden="true">
+      <p class="quiet">Point at a tile to read it here. Every pool is also listed in the table below.</p>
+    </div>
+  </section>
 
   <section class="sheet" aria-labelledby="explorer-title">
     <div class="sheet__head">
@@ -51,8 +47,8 @@
                 data-dashboard-target="tab" data-dashboard-tab-param="popular" data-action="dashboard#showTab">Most liquid</button>
         <% @network_tabs.each do |network| %>
           <button type="button" id="tab-network-<%= network.parameterize %>" role="tab" aria-selected="false"
-                  aria-controls="panel-network-<%= network.parameterize %>" tabindex="-1" class="net-tab" translate="no"
-                  data-dashboard-target="tab" data-dashboard-tab-param="network-<%= network.parameterize %>" data-action="dashboard#showTab"><%= network %></button>
+                  aria-controls="panel-network-<%= network.parameterize %>" tabindex="-1"
+                  data-dashboard-target="tab" data-dashboard-tab-param="network-<%= network.parameterize %>" data-action="dashboard#showTab"><%= network_name(network) %></button>
         <% end %>
       </div>
     </div>
@@ -78,10 +74,10 @@
       <% network_pools = @popular_pools_by_network.fetch(network, []) %>
       <div id="panel-network-<%= network.parameterize %>" role="tabpanel" aria-labelledby="tab-network-<%= network.parameterize %>" class="hidden" data-dashboard-target="panel" data-dashboard-panel-id="network-<%= network.parameterize %>">
         <div class="panel-head">
-          <h3>Most liquid on <span translate="no"><%= network %></span></h3>
+          <h3>Most liquid on <%= network_name(network) %></h3>
           <p class="quiet"><%= pluralize(network_pools.size, "pool") %></p>
         </div>
-        <%= render partial: "dashboard/pool_table", locals: { pools: network_pools, container_id: "pools_container_network_#{network.parameterize}", cards_id: "pool_cards_network_#{network.parameterize}", surface: "network", empty_message: "No #{network} pools yet." } %>
+        <%= render partial: "dashboard/pool_table", locals: { pools: network_pools, container_id: "pools_container_network_#{network.parameterize}", cards_id: "pool_cards_network_#{network.parameterize}", surface: "network", empty_message: "No #{network_name(network)} pools yet." } %>
       </div>
     <% end %>
   </section>

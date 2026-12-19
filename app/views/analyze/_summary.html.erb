@@ -11,7 +11,7 @@
   coverage_text = "#{result[:eligible_count]} of #{result[:pool_count]} pools are current."
   coverage_text += " Partial coverage. Excluded pools are not in the average." if result[:coverage] == "partial"
   coverage_text += " No current assessment." if result[:coverage] == "none"
-  coverage_text += " Current networks: #{result[:networks].join(", ")}" if result[:networks].any?
+  coverage_text += " Current networks: #{result[:networks].map { |network| network_name(network) }.sort.join(", ")}" if result[:networks].any?
 %>
 <section id="token-summary"
      class="summary"
@@ -34,6 +34,6 @@
     <p data-field="coverage" data-testid="token-coverage"><%= coverage_text %></p>
   </div>
   <div class="flags<%= ' hidden' if result[:flags].blank? %>" data-field="flags" aria-label="Risk flags">
-    <% Array(result[:flags]).each do |flag| %><span class="flag"><%= flag %></span><% end %>
+    <% Array(result[:flags]).each do |flag| %><span class="flag"><%= flag_label(flag) %></span><% end %>
   </div>
 </section>

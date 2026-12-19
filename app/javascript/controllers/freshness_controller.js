@@ -68,7 +68,6 @@ export default class extends Controller {
     })
     this.recomputeCounts(now)
     this.recomputeToken()
-    this.tickClock(now)
   }
 
   // Shelf life runs from observed_at to expires_at, both from the server.
@@ -84,12 +83,6 @@ export default class extends Controller {
     this.setField(node, "countdown", text)
   }
 
-  tickClock(now) {
-    const clock = this.element.querySelector("[data-clock]")
-    if (!clock) return
-    clock.textContent = new Date(now).toISOString().slice(11, 19)
-  }
-
   markStale(node) {
     node.dataset.freshness = "stale"
     node.style.setProperty("--life", "0")
@@ -100,6 +93,10 @@ export default class extends Controller {
     this.setField(node, "countdown", "Expired")
     node.querySelectorAll("[data-field='note']").forEach((note) => {
       note.textContent = "Stale, not a current assessment."
+    })
+    node.querySelectorAll("[data-field='advice']").forEach((advice) => {
+      advice.textContent = ""
+      advice.classList.add("hidden")
     })
     node.querySelectorAll("[data-field='flags']").forEach((flags) => {
       flags.textContent = ""
@@ -191,7 +188,7 @@ export default class extends Controller {
       DANGER: "DO NOT TRADE"
     }[status] || "No current recommendation")
 
-    const networks = [...new Set(fresh.map((card) => card.dataset.network).filter(Boolean))].sort()
+    const networks = [...new Set(fresh.map((card) => card.dataset.networkName || card.dataset.network).filter(Boolean))].sort()
     let coverageText = `${eligible} of ${total} pools are current.`
     if (coverage === "partial") coverageText += " Partial coverage. Excluded pools are not in the average."
     if (coverage === "none") coverageText += " No current assessment."

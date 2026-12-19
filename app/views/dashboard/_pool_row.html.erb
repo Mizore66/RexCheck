@@ -14,14 +14,16 @@
     style="<%= life_style(assessment) %>">
   <td>
     <a class="pool-link" href="<%= gecko_pool_url(pool) %>" target="_blank" rel="noopener noreferrer" title="Open on GeckoTerminal">
-      <span class="pool-name"><%= pool.pool_name.presence || "Unknown pool" %></span>
-      <span class="addr" translate="no"><%= pool.pool_address %></span>
+      <span class="pool-name"><%= pool_label(pool) %></span>
     </a>
     <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
   </td>
-  <td><span class="net" translate="no"><%= pool.network_id %></span></td>
+  <td><span class="net"><%= network_name(pool.network_id) %></span></td>
   <td class="r"><span data-field="score" class="score" data-tone="<%= tone %>"><%= current_score_label(assessment) %></span></td>
-  <td><span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span></td>
+  <td>
+    <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
+    <%= render "shared/signals", assessment: assessment %>
+  </td>
   <td>
     <%= render "shared/life", assessment: assessment %>
     <p data-field="note" class="note"><%= freshness_note(assessment) %></p>

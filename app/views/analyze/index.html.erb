@@ -44,8 +44,11 @@
         <p class="quiet"><%= pluralize(@analyzed_pools.size, "pool") %> found</p>
       </div>
       <div id="analyze-pools" class="cards cards--grid" data-testid="analyze-pools">
-        <% @analyzed_pools.each do |pool| %>
-          <%= render partial: "analyze/pool_card", locals: { pool: pool, assessment: assessment_for(pool, at: @assessed_at) } %>
+        <%# Current pools first, highest score first, the same order as the API. %>
+        <% ranked = @analyzed_pools.map { |pool| [pool, assessment_for(pool, at: @assessed_at)] }
+                                   .sort_by { |_pool, assessment| assessment.fresh? ? -assessment.health_score.to_i : 10_000 } %>
+        <% ranked.each do |pool, assessment| %>
+          <%= render partial: "analyze/pool_card", locals: { pool: pool, assessment: assessment } %>
         <% end %>
       </div>
     </section>

@@ -11,7 +11,8 @@
      data-health-score="<%= current ? assessment.health_score : "" %>"
      data-status="<%= current ? assessment.status : "" %>"
      data-network="<%= pool.network_id %>"
-     data-flags="<%= h(current ? assessment.flags.to_json : "[]") %>"
+     data-network-name="<%= network_name(pool.network_id) %>"
+     data-flags="<%= h(current ? Array(assessment.flags).map { |flag| flag_label(flag) }.to_json : "[]") %>"
      data-symbols="<%= [pool.base_token_symbol, pool.quote_token_symbol].compact.join(",") %>"
      data-demo="<%= demo_data?(pool, assessment) %>"
      data-insert-into="analyze-pools"
@@ -19,13 +20,12 @@
      style="<%= life_style(assessment) %>">
   <div class="reading__top">
     <span data-field="status" class="pill" data-tone="<%= tone %>"><%= current_status_label(assessment) %></span>
-    <span class="net" translate="no"><%= pool.network_id.upcase %></span>
+    <span class="net"><%= network_name(pool.network_id) %></span>
   </div>
   <div class="reading__id">
     <div>
       <a class="pool-link" href="<%= gecko_pool_url(pool) %>" target="_blank" rel="noopener noreferrer" title="Open on GeckoTerminal">
         <span class="pool-name"><%= pool.pair_label %></span>
-        <span class="addr" translate="no"><%= pool.pool_address %></span>
       </a>
       <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>
     </div>
@@ -33,12 +33,10 @@
   </div>
   <%= render "shared/life", assessment: assessment %>
   <dl class="reading__stats">
-    <div><dt>Volume, 24h</dt><dd data-field="volume"><%= current_usd(assessment, :volume_usd) %></dd></div>
+    <div><dt>24h volume</dt><dd data-field="volume"><%= current_usd(assessment, :volume_usd) %></dd></div>
     <div><dt>Liquidity</dt><dd data-field="liquidity"><%= current_usd(assessment, :reserve_in_usd) %></dd></div>
   </dl>
-  <div data-field="flags" class="flags<%= ' hidden' unless current && assessment.flags.any? %>">
-    <% if current %><% assessment.flags.each do |flag| %><span class="flag"><%= flag %></span><% end %><% end %>
-  </div>
+  <%= render "shared/signals", assessment: assessment %>
   <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
   <% if historical_note(assessment) %>
     <p data-field="historical" class="note"><%= historical_note(assessment) %></p>

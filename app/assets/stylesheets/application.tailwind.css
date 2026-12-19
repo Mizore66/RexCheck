@@ -84,15 +84,6 @@ a { color: inherit; }
 ::selection { background: var(--signal); color: var(--on-signal); }
 
 .num { font-variant-numeric: tabular-nums; }
-.addr {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* ───── Chrome ───── */
 
@@ -187,7 +178,6 @@ a { color: inherit; }
   gap: 8px 32px;
   border-top: 1px solid var(--line);
 }
-.colophon code { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--ink-2); }
 
 /* ───── The signal band: the one loud element per page ───── */
 
@@ -196,7 +186,7 @@ a { color: inherit; }
   color: var(--on-signal);
   padding: clamp(28px, 5vw, 64px) var(--gutter) clamp(24px, 4vw, 40px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px 48px;
   align-items: end;
 }
@@ -221,21 +211,6 @@ a { color: inherit; }
   font-size: 1.0625rem;
 }
 
-.band__clock {
-  text-align: right;
-  color: var(--on-signal-2);
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-.band__clock time {
-  display: block;
-  color: var(--on-signal);
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-  font-weight: 700;
-  font-stretch: 112%;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
 
 .meter {
   grid-column: 1 / -1;
@@ -313,13 +288,8 @@ a { color: inherit; }
 .lede { margin: 4px 0 0; color: var(--ink-2); max-width: 70ch; text-wrap: pretty; }
 .quiet { color: var(--ink-3); font-size: 0.875rem; }
 
-/* ───── Dashboard board: pool map + history ───── */
+/* ───── Pool map ───── */
 
-.board {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  gap: clamp(16px, 2vw, 24px);
-}
 
 .legend {
   display: flex;
@@ -376,26 +346,6 @@ a { color: inherit; }
 .readout__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 2px; }
 .readout [data-field="score"] { font-weight: 700; color: var(--ink); }
 
-.log-list {
-  margin: 16px 24px 24px;
-  padding: 0;
-  max-height: 360px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  font-size: 0.875rem;
-  color: var(--ink-2);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.log-list p {
-  margin: 0;
-  padding-left: 14px;
-  border-left: 2px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.log-list p > span:first-child { display: block; color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: 0.8125rem; }
-.log-list p > span:last-child:not(:first-child) { color: var(--ink-3); }
 
 /* ───── Explorer tabs ───── */
 
@@ -779,14 +729,9 @@ a { color: inherit; }
 
 /* ───── Responsive ───── */
 
-@media (max-width: 1023px) {
-  .board { grid-template-columns: minmax(0, 1fr); }
-  .log-list { max-height: 240px; }
-}
 
 @media (max-width: 767px) {
   .band { grid-template-columns: minmax(0, 1fr); }
-  .band__clock { text-align: left; }
   .summary { grid-template-columns: minmax(0, 1fr); }
   .summary__score { text-align: left; }
   .map { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); padding: 16px; }
@@ -805,3 +750,27 @@ a { color: inherit; }
 .scale__keys dt[data-tone="warning"] { color: var(--saffron-ink); }
 .scale__keys dt[data-tone="safe"] { color: var(--jade-ink); }
 .scale__foot { margin: 20px 0 0; }
+
+/* ───── Advice and refresh state ───── */
+
+.advice { margin: 6px 0 0; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.delayed {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-s);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--saffron-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saffron) 60%, transparent);
+}
+
+/* A current reading's note repeats the countdown, so only screen readers get it. */
+[data-freshness="fresh"] .note[data-field="note"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

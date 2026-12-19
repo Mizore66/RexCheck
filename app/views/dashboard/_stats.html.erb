@@ -6,9 +6,7 @@
     <span class="num" data-count="fresh"><%= stats[:fresh_count] %></span> of <span class="num" data-count="total"><%= stats[:total_pools] %></span> pools have a current reading.
   </h1>
 
-  <p class="band__sub">A reading expires <%= ttl_phrase %> after it is observed. Stale and missing readings are not assessments, and they never count as safe. Each pool is counted once.</p>
-
-  <p class="band__clock">Server clock<time data-clock><%= Time.current.utc.strftime("%H:%M:%S") %></time>UTC</p>
+  <p class="band__sub">A reading expires <%= ttl_phrase %> after it is observed. Pools are rechecked in rotation, so some go stale between checks. A stale or missing reading is not an assessment and never counts as safe.</p>
 
   <div class="meter" aria-hidden="true">
     <% bars.each do |key, value| %>

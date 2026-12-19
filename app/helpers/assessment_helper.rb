@@ -3,6 +3,29 @@
 module AssessmentHelper
   TONES = { "SAFE" => "safe", "WARNING" => "warning", "DANGER" => "danger" }.freeze
 
+  NETWORK_NAMES = {
+    "eth" => "Ethereum",
+    "solana" => "Solana",
+    "base" => "Base",
+    "arbitrum" => "Arbitrum",
+    "polygon_pos" => "Polygon",
+    "bsc" => "BNB Chain",
+    "avalanche" => "Avalanche",
+    "optimism" => "Optimism"
+  }.freeze
+
+  FLAG_LABELS = {
+    "critical_low_liquidity" => "Very low liquidity",
+    "wash_trading_suspected" => "Possible wash trading",
+    "unseasoned_pool" => "Brand-new pool"
+  }.freeze
+
+  ADVICE = {
+    "TRADE_WITH_CAUTION" => "Trade with caution",
+    "MONITOR_CLOSELY" => "Monitor closely",
+    "DO_NOT_TRADE" => "Do not trade"
+  }.freeze
+
   def assessment_for(pool, at: Time.current)
     PoolAssessment.for_pool(pool, at: at)
   end
@@ -49,21 +72,38 @@ module AssessmentHelper
     pluralize(seconds, "second")
   end
 
+  def network_name(network_id)
+    NETWORK_NAMES.fetch(network_id.to_s) { network_id.to_s.humanize }
+  end
+
+  def flag_label(flag)
+    FLAG_LABELS.fetch(flag.to_s) { flag.to_s.humanize }
+  end
+
+  # Plain advice for one pool. Demo readings and readings that are not
+  # current get none, matching the API's null recommendation.
+  def advice_label(assessment)
+    ADVICE[assessment.recommendation] if assessment.fresh?
+  end
+
+  # Shown when the pool has no name: a short address a person can still
+  # tell apart, instead of the whole machine string.
+  def pool_label(pool)
+    return pool.pool_name if pool.pool_name.present?
+
+    address = pool.pool_address.to_s
+    address.length > 12 ? "Pool #{address[0, 6]}…#{address[-4, 4]}" : "Pool #{address}"
+  end
+
   def freshness_note(assessment)
-    note = case assessment.freshness
-           when PoolAssessment::FRESH
-             "Current until #{assessment.expires_at.utc.strftime('%H:%M:%S')} UTC."
-           when PoolAssessment::STALE
-             "Stale, not a current assessment. Last observed #{assessment.observed_at.utc.strftime('%Y-%m-%d %H:%M:%S')} UTC."
-           else
-             "No data yet."
-           end
-    if assessment.degraded_refresh
-      note += " Refresh delayed"
-      note += " (#{assessment.degraded_refresh_reason})" if assessment.degraded_refresh_reason.present?
-      note += "."
+    case assessment.freshness
+    when PoolAssessment::FRESH
+      "Current until #{assessment.expires_at.utc.strftime('%H:%M:%S')} UTC."
+    when PoolAssessment::STALE
+      "Stale, not a current assessment. Last checked #{distance_of_time_in_words(assessment.observed_at, assessment.server_time)} ago."
+    else
+      "No data yet."
     end
-    note
   end
 
   def demo_data?(pool, assessment)
@@ -76,7 +116,7 @@ module AssessmentHelper
     return unless assessment.stale? && assessment.historical
 
     history = assessment.historical
-    "Last valid score was #{history[:health_score]} (#{history[:status]}). It is history, not a current reading."
+    "Last known score was #{history[:health_score]} (#{history[:status]}) before it expired."
   end
 
   def gecko_pool_url(pool)
