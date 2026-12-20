@@ -1,0 +1,7 @@
+# SITE_ADDRESS comes from .env, e.g. rexcheck.example.com.
+# Caddy gets and renews a Let's Encrypt certificate for it over port 80/443,
+# which also works with Cloudflare's proxy on (SSL mode "Full (strict)").
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

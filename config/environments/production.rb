@@ -11,7 +11,9 @@ Rails.application.configure do
 
   config.assets.compile = false
 
-  config.active_storage.service = :amazon
+  # Nothing uploads files yet, and aws-sdk-s3 is not in the Gemfile, so :amazon
+  # would stop the app from booting. Set ACTIVE_STORAGE_SERVICE=amazon once it is.
+  config.active_storage.service = ENV.fetch("ACTIVE_STORAGE_SERVICE", "local").to_sym
 
   config.force_ssl = true
   config.assume_ssl = true
