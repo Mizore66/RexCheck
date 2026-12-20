@@ -1,6 +1,6 @@
 # Deploying RexCheck to AWS Lightsail
 
-One Lightsail instance in Asia Pacific (Malaysia), `ap-southeast-5`, on the $12 plan (2 GB RAM, 2 vCPU). It runs the whole stack with docker compose: Caddy, Rails (Puma), Solid Queue, the Python ingestion worker, Postgres 16 and Redis. Cloudflare provides DNS and sits in front.
+One Lightsail instance on the $12 plan (2 GB RAM, 2 vCPU). It runs the whole stack with docker compose: Caddy, Rails (Puma), Solid Queue, the Python ingestion worker, Postgres 16 and Redis. Cloudflare provides DNS and sits in front.
 
 ```
 visitor ──▶ Cloudflare ──▶ static IP :443 ──▶ Caddy ──▶ web (Puma :3000)
@@ -10,19 +10,138 @@ visitor ──▶ Cloudflare ──▶ static IP :443 ──▶ Caddy ──▶ 
 
 | Path | What it is |
 | --- | --- |
-| `deploy/lightsail/tofu/` | OpenTofu: instance, static IP, firewall (22, 80, 443), SSH key pair |
-| `deploy/lightsail/first-boot.sh` | Runs once on the new instance: swap, Docker, clone, systemd unit |
+| `deploy/lightsail/tofu/` | OpenTofu: instance, static IP, firewall (22, 80, 443), optional key pair |
+| `deploy/lightsail/tofu/imports.tf` | Adopts the server that already exists |
+| `deploy/lightsail/first-boot.sh` | Server setup: swap, Docker, clone, systemd unit |
 | `deploy/lightsail/compose.yaml` | Production stack, memory limits, volumes, restart policies |
 | `deploy/lightsail/Caddyfile` | HTTPS and reverse proxy |
 | `deploy/lightsail/.env.example` | The secrets the server needs |
 
-## Before you start
+There are two paths:
 
-On your own machine you need the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), [OpenTofu](https://opentofu.org/docs/intro/install/) 1.6 or later, and a domain on Cloudflare.
+- **[Existing server](#existing-server)**: what runs now. These were created through the AWS API in `ap-southeast-1` (Singapore), because Malaysia is not enabled for the account yet: instance `rexcheck`, static IP `rexcheck-ip` = `52.76.145.156`, and ports 22/80/443. OpenTofu adopts them.
+- **[Fresh build](#fresh-build)**: a new server from nothing, e.g. in Malaysia (`ap-southeast-5`) once that region is enabled.
 
-1. **Enable the Malaysia region.** `ap-southeast-5` is opt-in. AWS console → account menu → *Account* → *AWS Regions* → enable *Asia Pacific (Malaysia)*. It can take a few minutes.
-2. **AWS credentials.** Create an IAM user (or SSO role) that can manage Lightsail, then run `aws configure` locally. These credentials stay on your laptop; the server never needs them.
-3. **Check the plan and image ids** for the region. The config assumes `small_3_0` ($12, 2 GB) and `ubuntu_24_04`:
+## Existing server
+
+### 1. Log in
+
+Either:
+
+- **Browser:** Lightsail console → instance `rexcheck` → *Connect using SSH*.
+- **Terminal:** Lightsail console → *Account* → *SSH keys* → *Default keys* → download the key for Singapore. Then:
+
+  ```bash
+  mv ~/Downloads/LightsailDefaultKey-ap-southeast-1.pem ~/.ssh/
+  chmod 600 ~/.ssh/LightsailDefaultKey-ap-southeast-1.pem
+  ssh -i ~/.ssh/LightsailDefaultKey-ap-southeast-1.pem ubuntu@52.76.145.156
+  ```
+
+### 2. Run the first-boot steps by hand
+
+The instance was created without a launch script, so run it once. Use branch `claude/sweet-mayer-f87715` until PR #7 is merged, and `master` after that.
+
+```bash
+REF=claude/sweet-mayer-f87715
+sudo git clone --branch "$REF" https://github.com/Mizore66/RexCheck.git /opt/rexcheck
+sed -e 's#${repo_url}#https://github.com/Mizore66/RexCheck.git#' -e "s#\${repo_ref}#$REF#" \
+  /opt/rexcheck/deploy/lightsail/first-boot.sh > /tmp/first-boot.sh
+sudo bash /tmp/first-boot.sh
+```
+
+The script adds 2 GB of swap and installs Docker and the compose plugin. It finds the clone already in place, gives it to `ubuntu`, and installs `rexcheck.service`. It ends with `first boot done`, and its log is in `/var/log/rexcheck-first-boot.log`.
+
+**Log out and back in** (or close and reopen the browser SSH) so `ubuntu` can use Docker without `sudo`.
+
+### 3. Add the secrets
+
+On the server:
+
+```bash
+cd /opt/rexcheck/deploy/lightsail
+cp .env.example .env && chmod 600 .env
+openssl rand -hex 64   # paste as SECRET_KEY_BASE
+openssl rand -hex 24   # paste as POSTGRES_PASSWORD
+nano .env              # set SITE_ADDRESS=http://52.76.145.156 for now
+```
+
+Or fill in a copy on your own machine and send it with `scp -i ~/.ssh/LightsailDefaultKey-ap-southeast-1.pem .env ubuntu@52.76.145.156:/opt/rexcheck/deploy/lightsail/.env`, then `chmod 600` it on the server.
+
+With `SITE_ADDRESS=http://52.76.145.156`, Caddy serves plain HTTP on the IP and asks for no certificate, so you can check everything before DNS exists. [Where each setting goes](#where-each-setting-goes) lists every value.
+
+### 4. Start and check it on the IP
+
+```bash
+sudo systemctl start rexcheck     # builds both images (~10 min on 2 vCPU), db:prepare, starts all
+docker compose ps                 # web healthy, the rest Up
+docker compose logs -f web jobs   # db:prepare output, then Puma and Solid Queue
+```
+
+From your own machine:
+
+```bash
+curl -i http://52.76.145.156/up                              # 200
+curl -s http://52.76.145.156/api/v1/mcp/list_tokens | head   # fills within a minute or two
+```
+
+Open http://52.76.145.156 in a browser for the dashboard. Pools appear once the ingestion worker's first cycle has gone through Solid Queue, usually within two minutes.
+
+### 5. Switch to the domain
+
+1. Add the Cloudflare record (see [Cloudflare](#cloudflare)).
+2. On the server, set `SITE_ADDRESS=rexcheck.example.com` in `.env` (your real hostname, no `http://`), then:
+
+   ```bash
+   cd /opt/rexcheck/deploy/lightsail && docker compose up -d   # recreates caddy only
+   docker compose logs -f caddy                                 # "certificate obtained successfully"
+   ```
+
+3. `curl -I https://rexcheck.example.com/up` returns 200.
+
+### 6. Bring the resources under OpenTofu
+
+Do this on your own machine, not the server. You need OpenTofu 1.7 or later and AWS credentials that can manage Lightsail (`aws configure`). The defaults in `variables.tf` already describe the existing server, so there is no `terraform.tfvars` to write.
+
+```bash
+cd deploy/lightsail/tofu
+tofu init
+tofu plan
+```
+
+**Read the plan before applying.** It must say:
+
+```
+Plan: 3 to import, 1 to add, 0 to change, 0 to destroy.
+```
+
+- **3 to import:** the instance, the static IP and the attachment (`imports.tf`).
+- **1 to add:** the firewall. The AWS provider cannot import Lightsail public ports, so OpenTofu "creates" them. In practice it writes the same rules over the existing ones: tcp 22, 80 and 443 from `0.0.0.0/0`, plus `::/0` on a dualstack instance.
+
+If the plan shows anything to change or destroy, stop and do not apply. Compare the plan against `aws lightsail get-instance --instance-name rexcheck --region ap-southeast-1`. The likely cause is `ip_address_type`. If the instance is `ipv4`, add `ip_address_type = "ipv4"` to a `terraform.tfvars` file and plan again.
+
+When the plan is right:
+
+```bash
+tofu apply
+tofu plan    # now: No changes.
+```
+
+After that, `imports.tf` does nothing and can stay.
+
+### Keeping the state file safe
+
+`tofu apply` writes `deploy/lightsail/tofu/terraform.tfstate`. It is gitignored, so never force it into git.
+
+- **What it is:** the only record OpenTofu has of what it manages. If you lose it, you have to run the imports again. It holds resource ids and IPs, no passwords or private keys.
+- **Backing it up:** after every apply, copy it somewhere private and backed up, such as a password manager attachment or a private S3 bucket. Run `tofu state pull > rexcheck.tfstate.backup`, then copy that file there.
+- **Shared state:** if more than one person will run `tofu`, move the state to an S3 backend (with versioning on) instead of passing the file around.
+
+## Fresh build
+
+For a new server, for example in Malaysia:
+
+1. Enable the region if it is opt-in. `ap-southeast-5` is: go to the AWS console → account menu → *Account* → *AWS Regions*.
+2. Check the plan and image ids exist there:
 
    ```bash
    aws lightsail get-bundles --region ap-southeast-5 \
@@ -31,69 +150,34 @@ On your own machine you need the [AWS CLI](https://docs.aws.amazon.com/cli/lates
      --query "blueprints[?platform=='LINUX_UNIX'].blueprintId" --output text
    ```
 
-   If the ids differ, set `bundle_id` / `blueprint_id` in `terraform.tfvars` (step 2 below).
-4. **An SSH key** just for this server:
+3. Make a key with `ssh-keygen -t ed25519 -f ~/.ssh/rexcheck_lightsail -C rexcheck-lightsail`.
+4. In `deploy/lightsail/tofu/terraform.tfvars` (start from `terraform.tfvars.example`):
 
-   ```bash
-   ssh-keygen -t ed25519 -f ~/.ssh/rexcheck_lightsail -C rexcheck-lightsail
+   ```hcl
+   adopt_existing      = false
+   region              = "ap-southeast-5"
+   availability_zone   = "ap-southeast-5a"
+   ssh_public_key_path = "~/.ssh/rexcheck_lightsail.pub"
    ```
 
-## 1. Create the server (OpenTofu)
+   Use a separate working directory or state from the existing server's. Otherwise OpenTofu treats this as replacing it.
+5. Run `tofu init && tofu plan` (expect 5 to add), then `tofu apply`. First boot runs `first-boot.sh` on its own; follow it with `ssh -i ~/.ssh/rexcheck_lightsail ubuntu@NEW_IP 'sudo tail -f /var/log/rexcheck-first-boot.log'`.
+6. Continue from [step 3 of the existing server](#3-add-the-secrets), using the new IP.
 
-```bash
-cd deploy/lightsail/tofu
-cp terraform.tfvars.example terraform.tfvars   # optional: edit if any default is wrong
-tofu init
-tofu plan      # expect 5 to add
-tofu apply
-```
-
-The outputs are the static IP and the SSH command. First boot takes 3 to 5 minutes; follow it with:
-
-```bash
-ssh -i ~/.ssh/rexcheck_lightsail ubuntu@STATIC_IP 'sudo tail -f /var/log/rexcheck-first-boot.log'
-```
-
-It ends with `first boot done`.
-
-The state file `terraform.tfstate` is written next to the config and is gitignored. Keep a copy somewhere safe: without it, OpenTofu no longer knows these resources exist, and you would manage them from the console.
-
-## 2. Point Cloudflare at the static IP
+## Cloudflare
 
 In the Cloudflare dashboard for your domain:
 
-1. **DNS → Records → Add record**: type `A`, name `rexcheck` (or `@` for the bare domain), IPv4 address = the static IP, proxy status **Proxied** (orange cloud), TTL Auto.
+1. **DNS → Records → Add record**: type `A`, name `rexcheck` (or `@` for the bare domain), IPv4 address `52.76.145.156`, proxy status **Proxied** (orange cloud), TTL Auto.
 2. **SSL/TLS → Overview**: set encryption mode to **Full (strict)**.
 
-Do not use *Flexible*. Rails redirects plain HTTP to HTTPS, and Flexible talks HTTP to the server, so every request would loop.
+Do not use *Flexible*. Rails sends HSTS and expects HTTPS, and Flexible talks to the server over HTTP.
 
-Caddy gets a Let's Encrypt certificate over HTTP on port 80, which Cloudflare passes through even when proxied. If issuance fails (see `docker compose logs caddy`), set the record to **DNS only** (grey cloud), restart Caddy, and switch back to Proxied once the certificate is issued.
+Caddy gets a Let's Encrypt certificate over HTTP on port 80, which Cloudflare passes through even when the record is proxied. If issuance fails (see `docker compose logs caddy`), set the record to **DNS only** (grey cloud), run `docker compose restart caddy`, and switch back to Proxied once the certificate is issued.
 
-## 3. Add the secrets and start
+## Where each setting goes
 
-```bash
-ssh -i ~/.ssh/rexcheck_lightsail ubuntu@STATIC_IP
-cd /opt/rexcheck/deploy/lightsail
-cp .env.example .env && chmod 600 .env
-openssl rand -hex 64   # paste as SECRET_KEY_BASE
-openssl rand -hex 24   # paste as POSTGRES_PASSWORD
-nano .env              # also set SITE_ADDRESS to the hostname from step 2, e.g. rexcheck.example.com
-sudo systemctl start rexcheck
-```
-
-The first start builds both images on the box (about 10 minutes on 2 vCPU), runs `rails db:prepare` to create the database, then starts everything. `systemctl start` returns when compose has finished. Check it:
-
-```bash
-docker compose ps                 # web healthy, the rest Up
-docker compose logs -f web jobs   # db:prepare output, then Puma and Solid Queue
-curl -I https://rexcheck.example.com/up
-```
-
-The systemd unit starts the stack again after every reboot, and each container has `restart: unless-stopped`.
-
-### Where each setting goes
-
-Everything below lives in `deploy/lightsail/.env` on the server. Nothing secret goes in OpenTofu, git, or the Lightsail launch script.
+Everything below lives in `deploy/lightsail/.env` on the server. Nothing secret goes in OpenTofu, git, or a Lightsail launch script.
 
 | Root `.env.example` | Production |
 | --- | --- |
@@ -105,18 +189,18 @@ Everything below lives in `deploy/lightsail/.env` on the server. Nothing secret 
 | `POLL_INTERVAL`, `NETWORKS`, `GECKO_API_BASE_URL` | `.env`, optional; defaults match the root example. |
 | `DEXGUARD_USE_HEURISTIC_SCORE`, `REXCHECK_FRESHNESS_TTL_SECONDS` | `.env`, optional; defaults `false` and `180`. |
 | `AWS_*` | Not used. Nothing stores files yet, so Active Storage uses local disk. |
-| (new) `SITE_ADDRESS` | `.env`, required. The hostname Caddy serves. |
+| (new) `SITE_ADDRESS` | `.env`, required. `http://52.76.145.156` before DNS, then the hostname. |
 | (new) `SEED_DEMO_DATA` | Leave unset. `1` loads the synthetic demo pools into production. |
 
 ## Deploying a new version
 
 ```bash
-ssh -i ~/.ssh/rexcheck_lightsail ubuntu@STATIC_IP
+ssh -i ~/.ssh/LightsailDefaultKey-ap-southeast-1.pem ubuntu@52.76.145.156
 cd /opt/rexcheck && git pull
 cd deploy/lightsail && docker compose up -d --build
 ```
 
-`web` runs `rails db:prepare` on every start, so pending migrations run before Puma serves; `jobs` waits until `web` is healthy.
+`web` runs `rails db:prepare` on every start, so pending migrations run before Puma serves; `jobs` waits until `web` is healthy. If the clone is still on the PR branch after the merge, switch once with `git fetch origin master && git checkout master`.
 
 ## Memory on the 2 GB plan
 
@@ -138,19 +222,24 @@ That leaves about 350 MB under the limits for Ubuntu and Docker, plus a 2 GB swa
 
 ```bash
 docker compose exec -T db pg_dump -U rexcheck -Fc rexcheck_production > rexcheck.dump
-scp -i ~/.ssh/rexcheck_lightsail ubuntu@STATIC_IP:/opt/rexcheck/deploy/lightsail/rexcheck.dump .
+scp -i ~/.ssh/LightsailDefaultKey-ap-southeast-1.pem ubuntu@52.76.145.156:/opt/rexcheck/deploy/lightsail/rexcheck.dump .
 ```
 
-Then set `bundle_id = "medium_3_0"` in `terraform.tfvars`, `tofu apply` (the static IP moves to the new instance, so DNS stays put), redo step 3, and restore with `docker compose exec -T db pg_restore -U rexcheck -d rexcheck_production --clean < rexcheck.dump`.
+Then:
+
+1. Set `bundle_id = "medium_3_0"` in `terraform.tfvars` and run `tofu apply`. The static IP moves to the new instance, so DNS stays put.
+2. A replacement instance gets `first-boot.sh` only when `adopt_existing = false`. Otherwise redo [step 2](#2-run-the-first-boot-steps-by-hand).
+3. Redo steps 3 and 4.
+4. Restore with `docker compose exec -T db pg_restore -U rexcheck -d rexcheck_production --clean < rexcheck.dump`.
+
+## Firewall changes
+
+`ssh_cidrs` limits who can reach port 22. Changing it, or any port rule, makes OpenTofu replace the whole firewall resource, which closes the ports for a few seconds. Lightsail's browser SSH also connects over port 22, so narrowing it to your own IP blocks the browser console.
 
 ## Backups
 
 Nothing is backed up automatically. Either turn on Lightsail automatic snapshots for the instance (console → instance → *Snapshots*; billed per GB), or run the `pg_dump` above from cron and copy the file off the box. Redis holds only the ingestion queue and cache, which refill within minutes.
 
-## Without OpenTofu
-
-The five resources can be made by hand in the Lightsail console: create an Ubuntu 24.04 instance in Kuala Lumpur on the $12 plan with your key pair, paste `first-boot.sh` into *Add launch script* (replace `${repo_url}` and `${repo_ref}` with the repo URL and `master`), attach a static IP under *Networking*, and in the instance's *Networking* tab leave only TCP 22, 80 and 443 open. Then continue from step 2.
-
 ## Tearing down
 
-`tofu destroy` deletes the instance, static IP, key pair and firewall rules. Delete the Cloudflare record by hand.
+`tofu destroy` deletes the instance, static IP and firewall rules, plus the key pair if OpenTofu created one. Delete the Cloudflare record by hand.

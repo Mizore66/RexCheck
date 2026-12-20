@@ -112,11 +112,11 @@ Tests and the local benchmark are in [docs/TEST_PLAN.md](docs/TEST_PLAN.md) and 
 
 ### Now: one AWS Lightsail instance
 
-Production runs on a single Lightsail instance in Asia Pacific (Malaysia), `ap-southeast-5`, on the $12 plan (2 GB RAM, 2 vCPU), with Cloudflare in front for DNS and HTTPS. Docker compose runs the whole stack on that box: Caddy, Rails (Puma), Solid Queue, the Python ingestion worker, Postgres 16 and Redis.
+Production runs on a single Lightsail instance on the $12 plan (2 GB RAM, 2 vCPU), with Cloudflare in front for DNS and HTTPS. It is in Singapore (`ap-southeast-1`) for now; the OpenTofu region is a variable, so a later build can go to Malaysia (`ap-southeast-5`). Docker compose runs the whole stack on that box: Caddy, Rails (Puma), Solid Queue, the Python ingestion worker, Postgres 16 and Redis.
 
 | Path | Purpose |
 |------|---------|
-| `deploy/lightsail/tofu/` | OpenTofu: instance, static IP, firewall (22, 80, 443), key pair |
+| `deploy/lightsail/tofu/` | OpenTofu: instance, static IP, firewall (22, 80, 443); adopts the existing server via `imports.tf` |
 | `deploy/lightsail/first-boot.sh` | First boot: swap, Docker, clone, systemd unit |
 | `deploy/lightsail/compose.yaml` | Production stack with memory limits, volumes and restart policies |
 

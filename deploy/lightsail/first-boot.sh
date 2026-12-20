@@ -1,8 +1,9 @@
 #!/bin/bash
 # RexCheck first boot on a fresh Ubuntu 24.04 Lightsail instance.
 #
-# OpenTofu passes this file as the instance's user_data (a launch script).
-# It runs once, as root, and holds no secrets. It:
+# On a fresh build OpenTofu passes this file as the instance's user_data (a
+# launch script). On a server created without it, run it by hand (DEPLOY.md,
+# "Existing server"). It runs once, as root, and holds no secrets. It:
 #   1. adds a 2 GB swap file (the 2 GB plan needs it for image builds)
 #   2. installs Docker Engine and the compose plugin from Docker's apt repo
 #   3. clones the repo to /opt/rexcheck
@@ -11,9 +12,6 @@
 #
 # The stack does not start until you copy the .env file onto the box (see
 # DEPLOY.md). Output is in /var/log/rexcheck-first-boot.log.
-#
-# Without OpenTofu, paste this into the Lightsail console's "launch script"
-# box after replacing the two template values below by hand.
 #
 # Note for editors: OpenTofu's templatefile() renders this file, so write
 # shell variables as $NAME, never with braces.
