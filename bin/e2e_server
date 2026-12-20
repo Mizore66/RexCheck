@@ -6,6 +6,8 @@ export REXCHECK_E2E_CLOCK=1
 export REXCHECK_FRESHNESS_TTL_SECONDS=120
 export DATABASE_NAME="${DATABASE_NAME:-rexcheck_e2e}"
 export PORT="${PORT:-3100}"
+# The alerts spec subscribes a webhook receiver on 127.0.0.1. Production refuses private addresses.
+export REXCHECK_WEBHOOK_ALLOW_PRIVATE="${REXCHECK_WEBHOOK_ALLOW_PRIVATE:-1}"
 export SECRET_KEY_BASE="${SECRET_KEY_BASE:-e2e_secret_key_base_not_for_production}"
 mkdir -p tmp
 printf '%s\n' '2026-06-01T12:01:59Z' > tmp/e2e_clock

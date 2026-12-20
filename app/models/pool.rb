@@ -1,6 +1,8 @@
 class Pool < ApplicationRecord
   has_many :pool_scans, dependent: :destroy
   belongs_to :latest_scan, class_name: "PoolScan", optional: true
+  has_many :pool_alerts, dependent: :delete_all
+  has_many :alert_subscriptions, dependent: :delete_all
 
   validates :network_id, presence: true
   validates :pool_address, presence: true, uniqueness: { scope: :network_id, case_sensitive: true }
@@ -40,6 +42,10 @@ class Pool < ApplicationRecord
       WHERE rn <= #{bounded}
     SQL
     connection.select_values(sql)
+  end
+
+  def self.find_by_identity(network, address)
+    find_by(network_id: network.to_s, pool_address: address.to_s)
   end
 
   def identity_key

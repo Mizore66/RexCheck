@@ -1,0 +1,35 @@
+# Rug and liquidity alert rules. Every threshold lives here; edit and restart.
+# Each rule compares the newest observation of a pool with that pool's own
+# recent history in pool_scans, so a rule needs at least two observations.
+#
+# Severity: "warning" means look now, "critical" means it looks like a rug.
+
+# The same rule on the same pool stays silent for this long after it fires,
+# unless the new event is more severe than the last one.
+cooldown_minutes: 30
+
+liquidity_drop:
+  # Compare liquidity with the highest liquidity seen in this window.
+  window_minutes: 60
+  # Pools smaller than this at their peak are ignored: tiny pools swing a lot.
+  min_peak_usd: 5000
+  warning_drop_pct: 25
+  critical_drop_pct: 50
+
+price_move:
+  # Compare price with the lowest and highest price seen in this window and
+  # report the larger move: a fall from the high or a rise from the low.
+  window_minutes: 60
+  warning_move_pct: 20
+  critical_move_pct: 40
+
+went_quiet:
+  # Fires once when a pool that was trading has no trades in the last 30
+  # minutes. "Was trading" means at least this many trades an hour on
+  # average over the last 24 hours, and trades in the previous observation.
+  min_trades_per_hour: 12
+
+health_downgrade:
+  # Fires when the health score drops into a worse band:
+  # SAFE to WARNING is a warning, anything into DANGER is critical.
+  enabled: true

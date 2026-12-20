@@ -1,0 +1,11 @@
+<%# The live alert feed. New alerts arrive over the alerts_feed stream and are
+    prepended. short: the dashboard's six-item version; CSS hides the rest. %>
+<% short = local_assigns.fetch(:short, false) %>
+<%# A filtered list does not go live: new alerts of any severity would land in it. %>
+<%= turbo_stream_from Alerts::Broadcaster::FEED_STREAM if local_assigns.fetch(:live, true) %>
+<ol id="alert_feed" class="alert-feed<%= ' alert-feed--short' if short %>" data-testid="alert-feed" aria-live="polite">
+  <% alerts.each do |alert| %>
+    <%= render "alerts/alert", alert: alert %>
+  <% end %>
+</ol>
+<p class="empty alert-feed__empty">No alerts yet. When a pool's liquidity drops, its price swings, or it stops trading, it shows up here.</p>

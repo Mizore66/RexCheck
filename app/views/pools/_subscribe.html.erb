@@ -1,0 +1,36 @@
+<section class="sheet sheet--pad" id="subscribe" aria-labelledby="subscribe-title">
+  <h2 class="h2" id="subscribe-title">Get these alerts</h2>
+  <p class="lede">Choose where to send this pool's alerts. You get a private link to change or stop them; there is no account to create.</p>
+
+  <%= form_with url: alert_subscriptions_path(network: pool.network_id, address: pool.pool_address),
+                scope: :alert_subscription, class: "subscribe", data: { controller: "subscribe", testid: "subscribe-form" } do |f| %>
+    <fieldset class="choice">
+      <legend>Send to</legend>
+      <label class="choice__option">
+        <%= f.radio_button :channel, "webhook", checked: true, data: { action: "subscribe#pick" } %>
+        <span><strong>Webhook</strong><small>A signed JSON POST to your URL</small></span>
+      </label>
+      <label class="choice__option<%= ' is-disabled' unless telegram_available? %>">
+        <%= f.radio_button :channel, "telegram", disabled: !telegram_available?, data: { action: "subscribe#pick" } %>
+        <span>
+          <strong>Telegram</strong>
+          <small><%= telegram_available? ? "A message from our bot" : "Not set up on this server yet" %></small>
+        </span>
+      </label>
+    </fieldset>
+
+    <div class="field field--compact" data-subscribe-target="url">
+      <%= f.label :url, "Webhook URL" %>
+      <%= f.url_field :url, placeholder: "https://example.com/rexcheck-alerts", autocomplete: "off", spellcheck: false %>
+    </div>
+
+    <div class="field field--compact">
+      <%= f.label :min_severity, "Which alerts" %>
+      <%= f.select :min_severity, [ [ "Warnings and critical", "warning" ], [ "Critical only", "critical" ] ], {}, class: "select" %>
+    </div>
+
+    <div>
+      <%= f.submit "Subscribe", class: "btn btn--compact" %>
+    </div>
+  <% end %>
+</section>

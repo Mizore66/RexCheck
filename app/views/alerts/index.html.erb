@@ -1,0 +1,31 @@
+<% content_for :title, "Alerts" %>
+<% critical = @alerts.count(&:critical?) %>
+<div class="stack">
+  <section class="band" aria-labelledby="alerts-headline">
+    <h1 class="band__headline band__headline--short" id="alerts-headline">
+      Rug and liquidity alerts, as they happen.
+    </h1>
+    <p class="band__sub">Each pool is compared with its own last hour: a sharp drop in liquidity, a sharp price move, trading that stops, or a health score that falls into a worse band. Thresholds are in <code>config/alert_rules.yml</code>.</p>
+    <dl class="tally">
+      <div><dt><span class="swatch" data-tone="danger"></span>Critical</dt><dd data-count="critical"><%= critical %></dd></div>
+      <div><dt><span class="swatch" data-tone="warning"></span>Warning</dt><dd data-count="warning-alerts"><%= @alerts.size - critical %></dd></div>
+    </dl>
+  </section>
+
+  <section class="sheet" aria-labelledby="feed-title">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="feed-title">Live feed</h2>
+        <p class="lede">Newest first. Open a pool to see its history and subscribe to its alerts.</p>
+      </div>
+      <nav class="segmented" aria-label="Filter by severity">
+        <%= link_to "All", alerts_path, "aria-current": (@severity.nil? ? "true" : nil), class: "segmented__link" %>
+        <%= link_to "Critical", alerts_path(severity: "critical"), "aria-current": (@severity == "critical" ? "true" : nil), class: "segmented__link" %>
+        <%= link_to "Warning", alerts_path(severity: "warning"), "aria-current": (@severity == "warning" ? "true" : nil), class: "segmented__link" %>
+      </nav>
+    </div>
+    <div class="sheet__body">
+      <%= render "alerts/feed", alerts: @alerts, live: @severity.nil? %>
+    </div>
+  </section>
+</div>
