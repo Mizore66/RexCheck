@@ -9,6 +9,8 @@
 #   3. clones the repo to /opt/rexcheck
 #   4. installs rexcheck.service, which starts the stack on every boot once
 #      deploy/lightsail/.env exists
+#   5. installs rexcheck-autodeploy.timer, which deploys each new master
+#      commit once its CI has passed (deploy/lightsail/autodeploy.sh)
 #
 # The stack does not start until you copy the .env file onto the box (see
 # DEPLOY.md). Output is in /var/log/rexcheck-first-boot.log.
@@ -18,8 +20,12 @@
 set -euxo pipefail
 exec > >(tee -a /var/log/rexcheck-first-boot.log) 2>&1
 
-REPO_URL="${repo_url}"
-REPO_REF="${repo_ref}"
+REPO_URL='${repo_url}'
+REPO_REF='${repo_ref}'
+# Pasted as a launch script without OpenTofu, the two lines above keep their
+# literal placeholders; fall back to the public repo's master branch.
+case "$REPO_URL" in '$'*|'') REPO_URL=https://github.com/Mizore66/RexCheck.git ;; esac
+case "$REPO_REF" in '$'*|'') REPO_REF=master ;; esac
 APP_DIR=/opt/rexcheck
 
 export DEBIAN_FRONTEND=noninteractive
@@ -40,7 +46,7 @@ sysctl --system
 
 # 2. Docker -----------------------------------------------------------------------
 apt-get update
-apt-get install -y ca-certificates curl git unattended-upgrades
+apt-get install -y ca-certificates curl git jq unattended-upgrades
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 chmod a+r /etc/apt/keyrings/docker.asc
@@ -90,5 +96,13 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable rexcheck.service
+
+# 5. Auto-deploy --------------------------------------------------------------------
+# Pulls master every two minutes and deploys a new commit once GitHub Actions
+# has passed it. No keys: the repo and the Actions API are public.
+install -m 0644 "$APP_DIR/deploy/lightsail/systemd/rexcheck-autodeploy.service" /etc/systemd/system/
+install -m 0644 "$APP_DIR/deploy/lightsail/systemd/rexcheck-autodeploy.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now rexcheck-autodeploy.timer
 
 echo "first boot done; copy deploy/lightsail/.env and run: sudo systemctl start rexcheck"
