@@ -23,3 +23,9 @@ module ActiveSupport
     parallelize(workers: 1)
   end
 end
+
+# Rails 8.1 loads routes lazily outside production. Two threads that render
+# their first route helper at the same time (a broadcast in a threaded test)
+# can race that load and see the helpers missing, so load them up front.
+# Production eager-loads routes at boot.
+Rails.application.reload_routes_unless_loaded
