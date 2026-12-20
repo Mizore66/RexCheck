@@ -66,3 +66,9 @@ tmp/pids/*
 /tmp/reviewer/
 /tmp/e2e_clock
 /tmp/benchmarks/
+# OpenTofu (deploy/lightsail/tofu): state holds resource ids, keep it out of git
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example

@@ -108,14 +108,28 @@ Tests and the local benchmark are in [docs/TEST_PLAN.md](docs/TEST_PLAN.md) and 
 - `50-79` → **WARNING** → `MONITOR_CLOSELY`
 - `< 50` → **DANGER** → `DO_NOT_TRADE`
 
-## Deployment (AWS ECS Fargate)
+## Deployment
 
-The project includes optimized Dockerfiles for Fargate deployment:
+### Now: one AWS Lightsail instance
+
+Production runs on a single Lightsail instance on the $12 plan (2 GB RAM, 2 vCPU), with Cloudflare in front for DNS and HTTPS. It is in Singapore (`ap-southeast-1`) for now; the OpenTofu region is a variable, so a later build can go to Malaysia (`ap-southeast-5`). Docker compose runs the whole stack on that box: Caddy, Rails (Puma), Solid Queue, the Python ingestion worker, Postgres 16 and Redis.
+
+| Path | Purpose |
+|------|---------|
+| `deploy/lightsail/tofu/` | OpenTofu: instance, static IP, firewall (22, 80, 443); adopts the existing server via `imports.tf` |
+| `deploy/lightsail/first-boot.sh` | First boot: swap, Docker, clone, systemd unit |
+| `deploy/lightsail/compose.yaml` | Production stack with memory limits, volumes and restart policies |
+
+See **[DEPLOY.md](DEPLOY.md)** for the steps, where each secret goes, the Cloudflare DNS record, and the memory budget.
+
+### If it scales: AWS ECS Fargate
+
+The Dockerfiles are also built to run as separate Fargate tasks:
 
 1. **Rails Task:** `Dockerfile` (multi-stage, ~120MB)
 2. **Python Worker Task:** `worker/Dockerfile` (~80MB)
 
-Both are designed to run as separate Fargate tasks within the same ECS cluster, sharing a Redis ElastiCache instance and RDS PostgreSQL database.
+In that design both run as separate Fargate tasks within the same ECS cluster, sharing a Redis ElastiCache instance and RDS PostgreSQL database. Move there when one instance is no longer enough: when the web tier needs more than one machine, or Postgres needs managed backups and failover.
 
 ## Environment Variables
 

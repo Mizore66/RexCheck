@@ -1,6 +1,13 @@
 # Synthetic demo rows for local review. They are not market observations.
 # Run with: bundle exec rails db:seed
 
+# db:prepare seeds a newly created database, and production runs db:prepare on
+# every boot. Keep demo pools off the live dashboard unless asked for.
+if Rails.env.production? && ENV["SEED_DEMO_DATA"] != "1"
+  puts "Skipping synthetic demo seeds in production (set SEED_DEMO_DATA=1 to load them)."
+  return
+end
+
 puts "Seeding synthetic demo data..."
 
 demo_rows = [

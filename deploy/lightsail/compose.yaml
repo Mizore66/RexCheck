@@ -1,0 +1,168 @@
+# ==============================================================================
+# RexCheck production stack for one Lightsail instance (2 GB RAM, 2 vCPU)
+# ==============================================================================
+# Run from this directory; compose reads secrets from ./.env (copy .env.example):
+#   docker compose up -d --build
+#
+# Only Caddy publishes ports (80, 443). Postgres and Redis are reachable only on
+# the compose network.
+#
+# Memory limits add up to 1.6 GB, leaving ~350 MB for Ubuntu and Docker. The
+# 2 GB swap file from first-boot.sh absorbs image builds and short spikes.
+#   limit:     db 320M | redis 160M | web 448M | jobs 512M | ingestion 128M | caddy 64M
+#   measured:  db  65M | redis   5M | web 138M | jobs 310M | ingestion  28M | caddy 20M
+# (measured after 2,000 requests and ~10 minutes of live ingestion; see DEPLOY.md)
+# A container that passes its limit is killed and restarted, not the whole box.
+# ==============================================================================
+
+name: rexcheck
+
+x-rails-env: &rails-env
+  RAILS_ENV: production
+  DATABASE_HOST: db
+  DATABASE_USERNAME: rexcheck
+  DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  REDIS_URL: redis://redis:6379/0
+  SECRET_KEY_BASE: ${SECRET_KEY_BASE:?set SECRET_KEY_BASE in .env}
+  RAILS_MAX_THREADS: "5"
+  RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-info}
+  DEXGUARD_USE_HEURISTIC_SCORE: ${DEXGUARD_USE_HEURISTIC_SCORE:-false}
+  REXCHECK_FRESHNESS_TTL_SECONDS: ${REXCHECK_FRESHNESS_TTL_SECONDS:-180}
+  # Fewer malloc arenas: a large, cheap cut in Ruby's resident memory.
+  MALLOC_ARENA_MAX: "2"
+
+services:
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 16, tuned small
+  # ---------------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rexcheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: rexcheck_production
+    command:
+      - postgres
+      - -c
+      - shared_buffers=96MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=40
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    shm_size: 128mb
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rexcheck -d rexcheck_production"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------------------
+  # Redis 7: ingestion queue + Rails cache, persisted with AOF
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    mem_limit: 160m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------------------
+  # Rails web (Puma). Runs db:prepare on every boot, then serves on :3000.
+  # ---------------------------------------------------------------------------
+  web:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: rexcheck-web:local
+    restart: unless-stopped
+    environment: *rails-env
+    command: ["sh", "-c", "rails db:prepare && exec puma -C config/puma.rb"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 448m
+    healthcheck:
+      # force_ssl would redirect plain HTTP; say the request came through Caddy.
+      test: ["CMD", "curl", "-fsS", "-H", "X-Forwarded-Proto: https", "http://localhost:3000/up"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  # ---------------------------------------------------------------------------
+  # Solid Queue: recurring PoolIngestionJob / UpdateExistingPoolsJob
+  # ---------------------------------------------------------------------------
+  jobs:
+    image: rexcheck-web:local
+    pull_policy: never
+    restart: unless-stopped
+    environment: *rails-env
+    command: ["rails", "solid_queue:start"]
+    depends_on:
+      # Waits for web so db:prepare has finished before jobs touch the tables.
+      web:
+        condition: service_healthy
+    mem_limit: 512m
+    healthcheck:
+      disable: true
+
+  # ---------------------------------------------------------------------------
+  # Python ingestion worker: GeckoTerminal -> Redis
+  # ---------------------------------------------------------------------------
+  ingestion:
+    build:
+      context: ../../worker
+      dockerfile: Dockerfile
+    image: rexcheck-ingestion:local
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      POLL_INTERVAL: ${POLL_INTERVAL:-30}
+      NETWORKS: ${NETWORKS:-eth,solana,base,arbitrum,polygon_pos,bsc,avalanche,optimism}
+      GECKO_API_BASE_URL: ${GECKO_API_BASE_URL:-https://api.geckoterminal.com/api/v2}
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 128m
+
+  # ---------------------------------------------------------------------------
+  # Caddy: HTTPS (Let's Encrypt) and reverse proxy to web
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. rexcheck.example.com}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 64m
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
