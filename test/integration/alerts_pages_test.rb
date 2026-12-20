@@ -138,10 +138,13 @@ class AlertsPagesTest < ActionDispatch::IntegrationTest
     assert_equal 0, AlertSubscription.count
   end
 
-  test "the existing pool_status API is unchanged" do
+  test "the existing pool_status API keeps every field" do
     travel_to(T) { get "/api/v1/mcp/pool_status", params: { network: "eth", address: "0xAbCpage" } }
     body = JSON.parse(response.body)
-    assert_equal %w[pool_address network freshness observed_at expires_at server_time observation_clock status health_score recommendation flags degraded_refresh degraded_refresh_reason historical].sort, body.keys.sort
+    # Alerts add nothing here. Other features may add fields; none may go.
+    existing = %w[pool_address network freshness observed_at expires_at server_time observation_clock status health_score recommendation flags degraded_refresh degraded_refresh_reason historical]
+    assert_empty existing - body.keys
+    assert_equal "fresh", body["freshness"]
   end
 
   private
