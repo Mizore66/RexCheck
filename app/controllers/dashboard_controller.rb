@@ -23,5 +23,6 @@ class DashboardController < ApplicationController
     end
 
     @stats = PoolAssessment.status_counts(at: at)
+    @alerts = PoolAlert.includes(:pool).recent.limit(6)
   end
 end

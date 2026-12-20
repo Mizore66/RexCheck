@@ -24,7 +24,7 @@
   </div>
   <div class="reading__id">
     <div>
-      <a class="pool-link" href="<%= gecko_pool_url(pool) %>" target="_blank" rel="noopener noreferrer" title="Open on GeckoTerminal">
+      <a class="pool-link" href="<%= pool_page_path(pool) %>" title="History and alerts">
         <span class="pool-name"><%= pool.pair_label %></span>
       </a>
       <% if demo_data?(pool, assessment) %><span data-testid="demo-label" class="demo-tag">Demo data</span><% end %>

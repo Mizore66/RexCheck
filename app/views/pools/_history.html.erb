@@ -1,0 +1,53 @@
+<%# The pool's readings over time as three small charts on one time axis:
+    health score, liquidity, price. They have different units, so they get
+    their own charts rather than one chart with several axes. The table under
+    them holds the same numbers for anyone not using the chart. %>
+<% points = history.points %>
+<div id="pool_history" class="history" data-testid="pool-history" data-points="<%= points.size %>">
+  <% if points.size < 2 %>
+    <p class="empty" data-testid="history-empty">
+      <%= points.empty? ? "No readings yet." : "One reading so far. The chart appears after the next one." %>
+    </p>
+  <% else %>
+    <div class="history__chart"
+         data-controller="history-chart"
+         data-action="pointermove->history-chart#hover pointerleave->history-chart#leave keydown->history-chart#step focus->history-chart#focus blur->history-chart#leave"
+         tabindex="0"
+         role="img"
+         aria-label="Health score, liquidity and price over time. Use the arrow keys to read each point, or open the table below.">
+      <script type="application/json" data-history-chart-target="data"><%= raw json_escape(history.as_json.to_json) %></script>
+      <div data-history-chart-target="plots"></div>
+      <div class="history__tip" data-history-chart-target="tip" hidden></div>
+    </div>
+  <% end %>
+
+  <% if points.any? %>
+    <details class="history__table">
+      <summary>Show the readings as a table</summary>
+      <div class="table-wrap">
+        <table class="readings readings--compact" data-testid="history-table">
+          <thead>
+            <tr>
+              <th scope="col">Time (UTC)</th>
+              <th scope="col" class="r">Score</th>
+              <th scope="col" class="r">Liquidity</th>
+              <th scope="col" class="r">Price</th>
+              <th scope="col" class="r">Trades, last hour</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% points.reverse_each.first(100).each do |point| %>
+              <tr>
+                <td><%= Time.iso8601(point[:t]).utc.strftime("%-d %b %H:%M:%S") %></td>
+                <td class="r"><%= point[:score] %></td>
+                <td class="r"><%= point[:liquidity] ? usd(point[:liquidity]) : "—" %></td>
+                <td class="r"><%= price_label(point[:price]) %></td>
+                <td class="r"><%= point[:trades_h1] || "—" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  <% end %>
+</div>

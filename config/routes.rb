@@ -3,6 +3,15 @@ Rails.application.routes.draw do
 
   get "analyze", to: "analyze#index"
 
+  # Alerts: the live feed, one page per pool with its history, and the
+  # private manage page a subscriber reaches through their link.
+  get "alerts", to: "alerts#index"
+  get "pools/:network/:address", to: "pools#show", as: :pool, constraints: { address: %r{[^/]+} }
+  resources :alert_subscriptions, only: [ :create, :show, :destroy ], param: :token do
+    post :test, on: :member
+  end
+  post "telegram/webhook", to: "telegram_webhooks#create", as: :telegram_webhook
+
   namespace :api do
     namespace :v1 do
       namespace :mcp do
@@ -10,6 +19,11 @@ Rails.application.routes.draw do
         get "token_analysis",  to: "token_analysis#show"
         get "list_tokens",     to: "token_analysis#list_tokens"
       end
+
+      get "alerts", to: "alerts#index"
+      get "pool_history", to: "alerts#history"
+      post "alert_subscriptions", to: "alert_subscriptions#create"
+      delete "alert_subscriptions/:token", to: "alert_subscriptions#destroy"
     end
   end
 

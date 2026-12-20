@@ -14,7 +14,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 
   <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
-  <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
+  <%# The bundle is ESM. As a module its top-level names stay out of window:
+      as a classic script, Stimulus's internal fetch() replaced window.fetch
+      and broke every Turbo form submission and visit. %>
+  <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
   <%= csrf_meta_tags %>
   <%= csp_meta_tag %>
   <%= action_cable_meta_tag %>
@@ -34,6 +37,7 @@
     <nav class="nav" aria-label="Main">
       <%= link_to "Pools", root_path, "aria-current": (current_page?(root_path) ? "page" : nil) %>
       <%= link_to "Tokens", analyze_path, "aria-current": (current_page?(analyze_path) ? "page" : nil) %>
+      <%= link_to "Alerts", alerts_path, "aria-current": (current_page?(alerts_path) ? "page" : nil) %>
     </nav>
 
     <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Switch color theme">
@@ -43,6 +47,9 @@
   </header>
 
   <main id="main" class="page" tabindex="-1">
+    <% if notice.present? || alert.present? %>
+      <p class="flash" data-tone="<%= alert.present? ? "danger" : "safe" %>" role="status" data-testid="flash"><%= alert.presence || notice %></p>
+    <% end %>
     <%= yield %>
   </main>
 

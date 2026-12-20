@@ -3,10 +3,15 @@
 # Writes one valid observation and moves the latest-scan pointer only when this
 # observation is newest by observation time. Replays of the same observation
 # time do not create another row. A failed caller transaction rolls the write back.
+#
+# When the provider attributes are passed, the scan also keeps price and trade
+# activity (ObservationReadings), and a scan that becomes the pool's newest
+# observation is checked by the alert rules (Alerts::Recorder) under the same
+# lock. Late and replayed observations never raise alerts.
 class ObservationRecorder
   Result = Struct.new(:status, :scan, keyword_init: true)
 
-  def self.record!(pool:, volume_usd:, reserve_in_usd:, health_score:, flags:, observed_at:, observation_clock:, processed_at: Time.current)
+  def self.record!(pool:, volume_usd:, reserve_in_usd:, health_score:, flags:, observed_at:, observation_clock:, processed_at: Time.current, attributes: nil)
     unless PoolAssessment.acceptable_score?(health_score)
       AssessmentLog.emit(
         "observation_rejected",
@@ -34,6 +39,11 @@ class ObservationRecorder
       end
 
       before = PoolAssessment.for_pool(pool, at: processed_at)
+      readings = if attributes
+        ObservationReadings.from_attributes(attributes, observed_at: observed_at, previous_scan: pool.latest_scan)
+      else
+        {}
+      end
       scan = pool.pool_scans.create!(
         volume_usd: volume_usd,
         reserve_in_usd: reserve_in_usd,
@@ -41,7 +51,8 @@ class ObservationRecorder
         flags: Array(flags),
         scanned_at: processed_at,
         observed_at: observed_at,
-        observation_clock: observation_clock
+        observation_clock: observation_clock,
+        **readings
       )
       promoted = scan.pointer_promoted
       pool.reload
@@ -67,6 +78,7 @@ class ObservationRecorder
             observed_at: PoolAssessment.iso(observed_at)
           )
         end
+        Alerts::Recorder.call(pool: pool, scan: scan)
         result = Result.new(status: :created, scan: scan)
       else
         AssessmentLog.emit(

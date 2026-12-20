@@ -41,6 +41,7 @@ class DashboardBroadcaster
     )
 
     broadcast_history(pool, assessment)
+    Alerts::Broadcaster.history_updated(pool)
   end
 
   def self.broadcast_surface(pool, assessment, surface, row_container, card_container)

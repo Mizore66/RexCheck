@@ -84,10 +84,17 @@ Content is left-aligned on a 12-column grid that collapses to one column below 7
 - Keyboard: a skip link, visible focus rings in Signal, arrow keys inside the tab list.
 - The DOM contract the freshness controller and the tests rely on (`data-field`, `data-count`, `data-testid`, `data-pool-key`, element ids) is part of the design and must be kept.
 
+## Alerts and the pool page
+
+- An alert's severity uses the existing status shapes and tones: critical is the vermilion triangle, warning the saffron diamond. The word goes with it, so severity never depends on colour alone.
+- The pool page reuses the token page's verdict band for the pool's current reading, so each page still has exactly one loud element.
+- The history chart is three small multiples on one time axis (score, liquidity, price), because the three have different units. They are never one chart with two y-axes. Each is a single 2px Signal line with a light wash, with hairline grids and dashed, labelled thresholds at 50 and 80. One crosshair and tooltip read all three, and arrow keys step through the readings. A table of the same readings sits under the chart.
+- Only alerts that stream in while a page is open flash. A page load does not flash its whole list.
+
 ## What a person sees, and what they don't
 
 The pages are for someone deciding whether to trade, not for whoever operates RexCheck. So:
 
 - Shown: pool name, network by its common name (Ethereum, not `eth`), score, status, advice (trade with caution, monitor closely, do not trade), risk flags in plain words, time left, 24-hour volume, liquidity, and a "Refresh delayed" tag when refreshes are failing.
-- Not shown: raw pool addresses (the pool name links to GeckoTerminal, where the address is; a pool with no name gets a short form such as `Pool 0x1a2b…9f3c`), the server clock, UTC expiry times for current readings (the countdown says it; screen readers still get the time), raw flag codes, raw refresh error text (kept as a hover title), the ingestion history log, and API endpoint paths. Agents use the API and its docs, not these pages.
+- Not shown: raw pool addresses (the pool name links to the pool's own page, which links on to GeckoTerminal, where the address is; a pool with no name gets a short form such as `Pool 0x1a2b…9f3c`), the server clock, UTC expiry times for current readings (the countdown says it; screen readers still get the time), raw flag codes, raw refresh error text (kept as a hover title), the ingestion history log, and API endpoint paths. Agents use the API and its docs, not these pages.
 - Tests find a pool by `data-pool-key` (network and address), never by printed text.
