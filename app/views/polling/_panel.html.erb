@@ -1,0 +1,62 @@
+<%# How often pools are checked. Reloaded every 15 seconds by the reload controller. %>
+<% schedule = local_assigns.key?(:schedule) ? schedule : PollSchedule.status %>
+<% at = local_assigns[:at] || Time.current %>
+<%= turbo_frame_tag "polling", class: "polling", data: { controller: "reload", reload_url_value: polling_path, reload_every_value: 15, testid: "polling" } do %>
+  <% if schedule %>
+    <% total = [schedule.tracked, 1].max %>
+    <div class="polling__budget">
+      <p class="polling__headline">
+        Using <span class="num" data-testid="polling-calls"><%= schedule.calls_last_minute %></span>
+        of <span class="num"><%= number_with_precision(schedule.budget_per_minute, precision: 1, strip_insignificant_zeros: true) %></span>
+        GeckoTerminal calls a minute
+      </p>
+      <div class="polling__gauge" role="img"
+           aria-label="<%= schedule.calls_last_minute %> of <%= schedule.budget_per_minute %> calls used in the last minute">
+        <span style="--used: <%= (schedule.calls_last_minute / [schedule.budget_per_minute, 1].max).clamp(0, 1).round(3) %>"></span>
+      </div>
+      <% if schedule.paused?(at: at) %>
+        <p class="polling__note" data-tone="warning" data-testid="polling-paused">
+          Paused until <%= schedule.paused_until.utc.strftime("%H:%M:%S") %> UTC: GeckoTerminal asked us to slow down or returned an error, so every call waits.
+        </p>
+      <% elsif schedule.over_budget? %>
+        <p class="polling__note" data-tone="warning">
+          Checking every pool on time needs <%= number_with_precision(schedule.demand_per_minute, precision: 1) %> calls a minute, more than the budget.
+          The most overdue pools go first; the rest are checked late and show as stale until they are.
+        </p>
+      <% else %>
+        <p class="polling__note">
+          Checking all <%= pluralize(schedule.tracked, "pool") %> on time needs <%= number_with_precision(schedule.demand_per_minute, precision: 1) %> calls a minute.
+        </p>
+      <% end %>
+    </div>
+
+    <table class="polling__tiers">
+      <caption class="sr-only">Pools by how often they are checked</caption>
+      <thead>
+        <tr><th scope="col">Tier</th><th scope="col">Checked every</th><th scope="col" class="r">Pools</th><th scope="col"><span class="sr-only">Share</span></th></tr>
+      </thead>
+      <tbody>
+        <% schedule.tiers.each do |tier| %>
+          <tr data-tier="<%= tier.name %>">
+            <th scope="row">
+              <span class="polling__tier"><%= tier.label %></span>
+              <% if tier.rule.present? %><span class="polling__rule"><%= tier.rule.upcase_first %></span><% end %>
+            </th>
+            <td><%= interval_phrase(tier.interval) %></td>
+            <td class="r num"><%= tier.count %></td>
+            <td class="polling__share" aria-hidden="true"><span style="--share: <%= (tier.count.to_f / total).round(3) %>"></span></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="quiet polling__foot">
+      Up to 30 pools of one network share each call. New pools are looked for on each network every <%= interval_phrase(schedule.discovery_interval) %>.
+      A reading stays current until its pool's next check is due, plus <%= interval_phrase(PoolAssessment.poll_grace_seconds) %>.
+    </p>
+  <% else %>
+    <p class="polling__note" data-testid="polling-fallback">
+      The polling scheduler is not running, so Rails refreshes pools itself in rotation: the five newest each minute and five of the rest.
+      Every reading is current for <%= ttl_phrase %>.
+    </p>
+  <% end %>
+<% end %>

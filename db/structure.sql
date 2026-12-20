@@ -28,12 +28,70 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: alert_deliveries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.alert_deliveries (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    pool_alert_id uuid NOT NULL,
+    alert_subscription_id uuid NOT NULL,
+    status character varying DEFAULT 'pending'::character varying NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    response_code integer,
+    error character varying,
+    delivered_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: alert_subscriptions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.alert_subscriptions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    pool_id uuid NOT NULL,
+    channel character varying NOT NULL,
+    target character varying,
+    status character varying DEFAULT 'active'::character varying NOT NULL,
+    min_severity character varying DEFAULT 'warning'::character varying NOT NULL,
+    signing_secret character varying NOT NULL,
+    token character varying NOT NULL,
+    consecutive_failures integer DEFAULT 0 NOT NULL,
+    last_error character varying,
+    last_delivered_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: ar_internal_metadata; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.ar_internal_metadata (
     key character varying NOT NULL,
     value character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: pool_alerts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pool_alerts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    pool_id uuid NOT NULL,
+    pool_scan_id uuid,
+    kind character varying NOT NULL,
+    severity character varying NOT NULL,
+    title character varying NOT NULL,
+    detail text NOT NULL,
+    metrics jsonb DEFAULT '{}'::jsonb NOT NULL,
+    observed_at timestamp(6) without time zone NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
@@ -54,7 +112,15 @@ CREATE TABLE public.pool_scans (
     observed_at timestamp(6) without time zone,
     observation_clock character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    price_usd numeric,
+    trades_m5 integer,
+    trades_m30 integer,
+    trades_h1 integer,
+    trades_h24 integer,
+    last_trade_at timestamp(6) without time zone,
+    poll_interval_seconds integer,
+    poll_tier character varying
 );
 
 
@@ -535,11 +601,35 @@ ALTER TABLE ONLY public.solid_queue_semaphores ALTER COLUMN id SET DEFAULT nextv
 
 
 --
+-- Name: alert_deliveries alert_deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alert_deliveries
+    ADD CONSTRAINT alert_deliveries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: alert_subscriptions alert_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alert_subscriptions
+    ADD CONSTRAINT alert_subscriptions_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ar_internal_metadata ar_internal_metadata_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ar_internal_metadata
     ADD CONSTRAINT ar_internal_metadata_pkey PRIMARY KEY (key);
+
+
+--
+-- Name: pool_alerts pool_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pool_alerts
+    ADD CONSTRAINT pool_alerts_pkey PRIMARY KEY (id);
 
 
 --
@@ -655,17 +745,80 @@ ALTER TABLE ONLY public.solid_queue_semaphores
 
 
 --
--- Name: index_pool_scans_on_pool_id; Type: INDEX; Schema: public; Owner: -
+-- Name: index_alert_deliveries_on_alert_subscription_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_pool_scans_on_pool_id ON public.pool_scans USING btree (pool_id);
+CREATE INDEX index_alert_deliveries_on_alert_subscription_id ON public.alert_deliveries USING btree (alert_subscription_id);
 
 
 --
--- Name: index_pool_scans_on_scanned_at; Type: INDEX; Schema: public; Owner: -
+-- Name: index_alert_deliveries_on_pool_alert_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_pool_scans_on_scanned_at ON public.pool_scans USING btree (scanned_at);
+CREATE INDEX index_alert_deliveries_on_pool_alert_id ON public.alert_deliveries USING btree (pool_alert_id);
+
+
+--
+-- Name: index_alert_deliveries_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_alert_deliveries_once ON public.alert_deliveries USING btree (pool_alert_id, alert_subscription_id);
+
+
+--
+-- Name: index_alert_subscriptions_on_pool_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_alert_subscriptions_on_pool_id ON public.alert_subscriptions USING btree (pool_id);
+
+
+--
+-- Name: index_alert_subscriptions_on_pool_id_and_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_alert_subscriptions_on_pool_id_and_status ON public.alert_subscriptions USING btree (pool_id, status);
+
+
+--
+-- Name: index_alert_subscriptions_on_token; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_alert_subscriptions_on_token ON public.alert_subscriptions USING btree (token);
+
+
+--
+-- Name: index_pool_alerts_on_observed_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_alerts_on_observed_at ON public.pool_alerts USING btree (observed_at);
+
+
+--
+-- Name: index_pool_alerts_on_pool_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_alerts_on_pool_id ON public.pool_alerts USING btree (pool_id);
+
+
+--
+-- Name: index_pool_alerts_on_pool_id_and_kind_and_observed_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_alerts_on_pool_id_and_kind_and_observed_at ON public.pool_alerts USING btree (pool_id, kind, observed_at);
+
+
+--
+-- Name: index_pool_alerts_on_pool_scan_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_alerts_on_pool_scan_id ON public.pool_alerts USING btree (pool_scan_id);
+
+
+--
+-- Name: index_pool_alerts_on_pool_scan_id_and_kind; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_pool_alerts_on_pool_scan_id_and_kind ON public.pool_alerts USING btree (pool_scan_id, kind);
 
 
 --
@@ -673,6 +826,27 @@ CREATE INDEX index_pool_scans_on_scanned_at ON public.pool_scans USING btree (sc
 --
 
 CREATE INDEX index_pool_scans_on_observed_at ON public.pool_scans USING btree (observed_at);
+
+
+--
+-- Name: index_pool_scans_on_pool_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_scans_on_pool_id ON public.pool_scans USING btree (pool_id);
+
+
+--
+-- Name: index_pool_scans_on_pool_id_and_observed_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_scans_on_pool_id_and_observed_at ON public.pool_scans USING btree (pool_id, observed_at);
+
+
+--
+-- Name: index_pool_scans_on_scanned_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_pool_scans_on_scanned_at ON public.pool_scans USING btree (scanned_at);
 
 
 --
@@ -690,7 +864,7 @@ CREATE INDEX index_pools_on_network_id ON public.pools USING btree (network_id);
 
 
 --
--- Name: index_pools_on_pool_address; Type: INDEX; Schema: public; Owner: -
+-- Name: index_pools_on_network_id_and_pool_address; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX index_pools_on_network_id_and_pool_address ON public.pools USING btree (network_id, pool_address);
@@ -893,11 +1067,35 @@ CREATE INDEX index_solid_queue_semaphores_on_key_and_value ON public.solid_queue
 
 
 --
+-- Name: alert_deliveries fk_rails_00577a466f; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alert_deliveries
+    ADD CONSTRAINT fk_rails_00577a466f FOREIGN KEY (alert_subscription_id) REFERENCES public.alert_subscriptions(id) ON DELETE CASCADE;
+
+
+--
 -- Name: pool_scans fk_rails_2438872ab7; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.pool_scans
     ADD CONSTRAINT fk_rails_2438872ab7 FOREIGN KEY (pool_id) REFERENCES public.pools(id);
+
+
+--
+-- Name: pool_alerts fk_rails_27326ffc8a; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pool_alerts
+    ADD CONSTRAINT fk_rails_27326ffc8a FOREIGN KEY (pool_scan_id) REFERENCES public.pool_scans(id) ON DELETE SET NULL;
+
+
+--
+-- Name: alert_deliveries fk_rails_2873123ade; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alert_deliveries
+    ADD CONSTRAINT fk_rails_2873123ade FOREIGN KEY (pool_alert_id) REFERENCES public.pool_alerts(id) ON DELETE CASCADE;
 
 
 --
@@ -933,11 +1131,27 @@ ALTER TABLE ONLY public.solid_queue_ready_executions
 
 
 --
+-- Name: alert_subscriptions fk_rails_8c2b2dd4c0; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.alert_subscriptions
+    ADD CONSTRAINT fk_rails_8c2b2dd4c0 FOREIGN KEY (pool_id) REFERENCES public.pools(id) ON DELETE CASCADE;
+
+
+--
 -- Name: solid_queue_claimed_executions fk_rails_9cfe4d4944; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.solid_queue_claimed_executions
     ADD CONSTRAINT fk_rails_9cfe4d4944 FOREIGN KEY (job_id) REFERENCES public.solid_queue_jobs(id) ON DELETE CASCADE;
+
+
+--
+-- Name: pool_alerts fk_rails_b3baace31d; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pool_alerts
+    ADD CONSTRAINT fk_rails_b3baace31d FOREIGN KEY (pool_id) REFERENCES public.pools(id) ON DELETE CASCADE;
 
 
 --
@@ -955,6 +1169,8 @@ ALTER TABLE ONLY public.solid_queue_scheduled_executions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260521000001'),
+('20260520000001'),
 ('20260501000001'),
 ('20260428011505'),
 ('20260428000001'),

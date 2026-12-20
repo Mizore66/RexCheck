@@ -710,6 +710,83 @@ a { color: inherit; }
 
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
 
+/* ───── Polling cadence ───── */
+
+.cadence {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.polling { display: block; padding: 16px 24px 24px; }
+.polling__budget { display: grid; gap: 10px; max-width: 70ch; }
+.polling__headline { margin: 0; font-size: 1.0625rem; font-weight: 650; }
+.polling__headline .num { font-weight: 800; }
+.polling__gauge {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--sheet-2);
+  overflow: hidden;
+  max-width: 420px;
+}
+.polling__gauge span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal-ink);
+  transform-origin: left center;
+  transform: scaleX(var(--used, 0));
+  transition: transform 400ms var(--ease);
+}
+.polling__note { margin: 0; color: var(--ink-2); font-size: 0.9375rem; text-wrap: pretty; }
+.polling__note[data-tone="warning"] { color: var(--saffron-ink); }
+
+.polling__tiers {
+  width: 100%;
+  max-width: 760px;
+  margin-top: 20px;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.polling__tiers th,
+.polling__tiers td {
+  padding: 10px 12px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.polling__tiers thead th { font-size: 0.8125rem; font-weight: 550; color: var(--ink-3); white-space: nowrap; }
+.polling__tiers tbody tr:last-child > * { border-bottom: 0; }
+.polling__tiers .r { text-align: right; font-variant-numeric: tabular-nums; }
+.polling__tier { display: block; font-weight: 650; }
+.polling__rule { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 400; color: var(--ink-3); }
+.polling__share { width: 30%; min-width: 80px; padding-top: 16px; }
+.polling__share span {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--sheet-2);
+  overflow: hidden;
+}
+.polling__share span::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--signal-ink);
+  transform-origin: left center;
+  transform: scaleX(var(--share, 0));
+}
+.polling__foot { margin: 14px 0 0; max-width: 70ch; }
+
+@media (max-width: 560px) {
+  .polling { padding: 12px 16px 20px; }
+  .polling__share { display: none; }
+}
+
 /* ───── Motion ───── */
 
 @keyframes rowFlash {

@@ -12,6 +12,10 @@ Acceptance criteria map to these checks. All of them run without GeckoTerminal c
 | Worker payload to Redis to Postgres, malformed item, refresh failure, 429 | `test/jobs/ingestion_and_refresh_test.rb` |
 | Worker hash TTL, replay, queue failure, 429, timeout | `worker/tests/test_observation_queue.py` |
 | Real Redis handoff into the Rails consumer | `worker/tests/test_observation_queue.py` `test_real_redis_handoff_to_rails_consumer` |
+| Polling tiers, rate budget, backoff and batching | `worker/tests/test_scheduler.py` |
+| Scheduler loop: 429 pause, errors, missing pools, budget held over 10 minutes, restart state | `worker/tests/test_poller.py` |
+| Freshness follows the poll cadence; Rails stands down while the scheduler runs | `test/services/poll_cadence_test.rb` |
+| Cadence on pool rows, polling panel, `/api/v1/scheduler` | `test/integration/polling_display_test.rb` |
 | Routed pool and token JSON, HTML agreement, 400/404 | `test/integration/assessment_api_test.rb` |
 | Dashboard text, counts, bounded SQL | `test/integration/dashboard_and_queries_test.rb` |
 | Golden 12:00 / 12:01:59 / 12:02:00 / 12:02:10 timeline | `test/integration/golden_timeline_test.rb` |

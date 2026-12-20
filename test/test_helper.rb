@@ -16,10 +16,12 @@ end
 require_relative "../config/environment"
 require "rails/test_help"
 require_relative "support/observation_factory"
+require_relative "support/poll_schedule_redis"
 
 module ActiveSupport
   class TestCase
     include ObservationFactory
+    include PollScheduleTestHelper
     parallelize(workers: 1)
   end
 end

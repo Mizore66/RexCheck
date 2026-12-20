@@ -2,6 +2,9 @@ class PoolIngestionJob < ApplicationJob
   queue_as :default
 
   REDIS_QUEUE_KEY = "rexcheck:raw_pools"
+  # The worker's tiers run from 60s to 1800s. Anything outside this range is
+  # not a cadence we trust to stretch a reading's shelf life, so it is dropped.
+  POLL_INTERVAL_RANGE = (30..3600)
   class_attribute :redis_pool, instance_accessor: false
 
   def perform
@@ -84,10 +87,19 @@ class PoolIngestionJob < ApplicationJob
       reserve_in_usd: validation.reserve_in_usd,
       health_score: result.health_score,
       flags: result.flags,
+      **poll_cadence(payload),
       observed_at: validation.observed_at,
       observation_clock: validation.observation_clock,
       processed_at: Time.current
     )
+  end
+
+  def poll_cadence(payload)
+    interval = Integer(payload[:poll_interval_seconds], exception: false)
+    return {} unless interval && POLL_INTERVAL_RANGE.cover?(interval)
+
+    tier = payload[:poll_tier].to_s
+    { poll_interval_seconds: interval, poll_tier: PollSchedule.tier_label(tier) ? tier : nil }
   end
 
   def score_attributes(attrs)

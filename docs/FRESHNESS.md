@@ -24,9 +24,33 @@ GeckoTerminal pool payloads do not include an observation timestamp. `pool_creat
 
 ## TTL
 
-`REXCHECK_FRESHNESS_TTL_SECONDS` defaults to **180**.
+`REXCHECK_FRESHNESS_TTL_SECONDS` defaults to **180**. It is the base shelf life of a reading.
 
-`UpdateExistingPoolsJob` runs every minute and refreshes 10 pools: the 5 newest, then 5 of the remainder, oldest observation first, with about a one second pause. GeckoTerminal's public budget is about 30 requests per minute, so the batch stays at 10. The newest pools can stay inside 180 seconds. Older pools rotate every `ceil((N - 5) / 5)` minutes. Past that, they show as stale. The TTL is not lengthened to hide the backlog.
+A reading taken by the worker's polling scheduler carries the interval its pool is checked at (`pool_scans.poll_interval_seconds`, `poll_tier`). Its shelf life is
+
+```
+ttl = max(REXCHECK_FRESHNESS_TTL_SECONDS, poll_interval_seconds + REXCHECK_POLL_GRACE_SECONDS)
+```
+
+Grace defaults to **120** seconds. It covers a check that runs a little late and the ingestion job's one-minute pickup. A busy pool checked every minute keeps 180 seconds. A dormant pool checked every 30 minutes is current for 32 minutes, then stale if that check did not arrive. The cadence is the one *promised* for that pool when it was read, so a scheduler that falls behind makes readings stale; it never lengthens them. Intervals outside 30–3600 seconds are dropped at ingestion and the reading falls back to the base TTL. `pool_status` reports the result as `ttl_seconds`, next to `poll_interval_seconds` and `poll_tier`.
+
+### Polling scheduler
+
+The worker (`worker/scheduler.py` for the rules, `worker/poller.py` for the loop) checks pools on four tiers: busy 60 s, active 180 s, quiet 600 s, dormant 1800 s. It picks a tier from the pool's own trades and volume in each reading. Every call, whether a 30-pool `/pools/multi` refresh or a `new_pools` discovery page, spends one token from a bucket that refills at `GECKO_CALLS_PER_MINUTE` (default 5, CoinGecko's documented keyless limit). A 429 empties and pauses the bucket for the longer of Retry-After and 30 s × 2ⁿ⁻¹ (capped at 600 s). Other errors pause it for 5 s × 2ⁿ⁻¹. A failed call never stamps freshness.
+
+Redis keys:
+
+| Key | Type | Written by | Purpose |
+|-----|------|-----------|---------|
+| `rexcheck:scheduler:status` | string, 180 s expiry | worker | Budget, calls in the last minute, pause, pools per tier. Its presence is the heartbeat. |
+| `rexcheck:tracked_pools` | set | Rails | `network:address` of every pool Rails knows. The worker adds new members every minute, up to `MAX_TRACKED_POOLS`. |
+| `rexcheck:poll_schedule` | hash | worker | Per-pool tier and next due time, read back after a restart. |
+
+While the heartbeat exists, `UpdateExistingPoolsJob` only writes `rexcheck:tracked_pools` (log event `refresh_delegated`). When it expires, the job falls back to the rotation below.
+
+### Fallback rotation
+
+`UpdateExistingPoolsJob` runs every minute and refreshes 10 pools: the 5 newest, then 5 of the remainder, oldest observation first, with about a one second pause. The batch stays at 10, sized for the 30 calls a minute older GeckoTerminal docs gave; the current keyless page says about 5, which is why the scheduler above replaces this rotation whenever the worker is running. The newest pools can stay inside 180 seconds. Older pools rotate every `ceil((N - 5) / 5)` minutes. Past that, they show as stale. The TTL is not lengthened to hide the backlog.
 
 The local demo and Playwright scenario set the TTL to **120** seconds. That value is not a production default.
 

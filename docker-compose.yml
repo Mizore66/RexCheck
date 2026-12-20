@@ -129,7 +129,8 @@ services:
     restart: unless-stopped
     environment:
       REDIS_URL: redis://redis:6379/0
-      POLL_INTERVAL: "30"
+      GECKO_CALLS_PER_MINUTE: "5"
+      DISCOVERY_INTERVAL_SECONDS: "600"
       NETWORKS: "eth,solana,base,arbitrum,polygon_pos,bsc,avalanche,optimism"
     depends_on:
       redis:

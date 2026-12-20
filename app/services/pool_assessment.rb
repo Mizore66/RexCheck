@@ -8,20 +8,38 @@ class PoolAssessment
   STALE = "stale"
   UNAVAILABLE = "unavailable"
 
-  # Newest five pools are refreshed about once a minute. The other five slots
-  # in each minute rotate the rest. A 180s TTL keeps a healthy priority pool
-  # current and lets older pools go stale when the rotation cannot reach them.
+  # The base shelf life of a reading. Readings from Rails' fallback rotation
+  # and from pools the busiest scheduler tier checks every minute get this.
   # Do not raise this to hide capacity limits. See docs/FRESHNESS.md.
   DEFAULT_TTL_SECONDS = 180
+  # A reading the scheduler took says how often it checks that pool. It stays
+  # current until the next check is due plus this grace, which covers a check
+  # running a little late and the ingestion job's one-minute pickup. A pool
+  # checked every 30 minutes is then current for 32, and goes stale as soon as
+  # a check is missed, not 3 minutes in. See docs/FRESHNESS.md.
+  DEFAULT_POLL_GRACE_SECONDS = 120
   CLOCK_SKEW_SECONDS = 5
 
   attr_reader :pool, :scan, :freshness, :observed_at, :expires_at, :server_time,
               :health_score, :status, :recommendation, :flags,
               :volume_usd, :reserve_in_usd, :historical, :observation_clock,
-              :degraded_refresh, :degraded_refresh_reason
+              :degraded_refresh, :degraded_refresh_reason,
+              :ttl_seconds, :poll_interval_seconds, :poll_tier
 
   def self.ttl_seconds
     Integer(ENV.fetch("REXCHECK_FRESHNESS_TTL_SECONDS", DEFAULT_TTL_SECONDS))
+  end
+
+  def self.poll_grace_seconds
+    Integer(ENV.fetch("REXCHECK_POLL_GRACE_SECONDS", DEFAULT_POLL_GRACE_SECONDS))
+  end
+
+  # Shelf life of one reading: the base TTL, or the scheduler's interval for
+  # the pool plus grace, whichever is longer.
+  def self.ttl_for(poll_interval_seconds)
+    return ttl_seconds unless poll_interval_seconds.to_i.positive?
+
+    [ ttl_seconds, poll_interval_seconds.to_i + poll_grace_seconds ].max
   end
 
   def self.clock_skew_seconds
@@ -123,6 +141,9 @@ class PoolAssessment
     @reserve_in_usd = nil
     @degraded_refresh = false
     @degraded_refresh_reason = nil
+    @ttl_seconds = self.class.ttl_seconds
+    @poll_interval_seconds = nil
+    @poll_tier = nil
     classify
   end
 
@@ -153,7 +174,10 @@ class PoolAssessment
       flags: flags,
       degraded_refresh: degraded_refresh,
       degraded_refresh_reason: degraded_refresh_reason,
-      historical: historical
+      historical: historical,
+      poll_interval_seconds: poll_interval_seconds,
+      poll_tier: poll_tier,
+      ttl_seconds: ttl_seconds
     }
   end
 
@@ -175,7 +199,10 @@ class PoolAssessment
     end
 
     @observed_at = scan.observed_at
-    @expires_at = scan.observed_at + self.class.ttl_seconds
+    @poll_interval_seconds = scan.poll_interval_seconds
+    @poll_tier = scan.poll_tier
+    @ttl_seconds = self.class.ttl_for(@poll_interval_seconds)
+    @expires_at = scan.observed_at + @ttl_seconds
     @observation_clock = scan.observation_clock
 
     if server_time >= @expires_at

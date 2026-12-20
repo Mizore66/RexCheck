@@ -32,5 +32,6 @@
   </dl>
   <%= render "shared/signals", assessment: assessment %>
   <p data-field="note" class="note"><%= freshness_note(assessment) %></p>
+  <% if (cadence = cadence_label(assessment)) %><p class="cadence" data-testid="cadence" title="<%= cadence_title(assessment) %>"><%= cadence %></p><% end %>
   <p data-field="historical" class="note<%= ' hidden' unless historical_note(assessment) %>"><%= historical_note(assessment) %></p>
 </article>
