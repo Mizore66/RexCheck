@@ -81,7 +81,7 @@ To turn it on:
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token and username.
 2. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (any long random string) and `REXCHECK_PUBLIC_URL`.
-3. Run `bundle exec rails telegram:set_webhook` once. It tells Telegram to deliver bot messages to `<REXCHECK_PUBLIC_URL>/telegram/webhook`.
+3. Run `bundle exec rails telegram:set_webhook` once (on Lightsail: put the values in `deploy/lightsail/.env`, then `docker compose up -d` and `docker compose exec web rails telegram:set_webhook`). Telegram only delivers to HTTPS, so this needs the domain, not the bare IP. It tells Telegram to deliver bot messages to `<REXCHECK_PUBLIC_URL>/telegram/webhook`.
 
 A subscriber chooses Telegram and gets a `t.me/<bot>?start=<token>` link. Pressing **Start** sends `/start <token>` to the bot. Telegram forwards it with the secret header, and RexCheck links that chat to the subscription.
 
@@ -100,7 +100,7 @@ Subscription creation is limited to 10 a minute per client.
 
 | Variable | Needed for |
 |---|---|
-| `REXCHECK_PUBLIC_URL` | Absolute links in webhook bodies and Telegram messages. Defaults to `http://localhost:3000`. |
+| `REXCHECK_PUBLIC_URL` | Absolute links in webhook bodies and Telegram messages. Without it, the Lightsail stack's `SITE_ADDRESS` is used (`https://` added when it has no scheme), and outside that `http://localhost:3000`. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Telegram only. Optional. |
 
 Delivery runs on the existing Solid Queue worker (`bin/jobs`), and live updates use the existing Action Cable Redis. No new service is needed. Outbound HTTPS from the worker must reach subscribers' webhook hosts and `api.telegram.org`.

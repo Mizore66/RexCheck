@@ -28,6 +28,13 @@ x-rails-env: &rails-env
   RAILS_LOG_LEVEL: ${RAILS_LOG_LEVEL:-info}
   DEXGUARD_USE_HEURISTIC_SCORE: ${DEXGUARD_USE_HEURISTIC_SCORE:-false}
   REXCHECK_FRESHNESS_TTL_SECONDS: ${REXCHECK_FRESHNESS_TTL_SECONDS:-180}
+  # Alerts. Links in webhook and Telegram messages use REXCHECK_PUBLIC_URL,
+  # else SITE_ADDRESS. Telegram stays off until a bot token is set.
+  SITE_ADDRESS: ${SITE_ADDRESS:-}
+  REXCHECK_PUBLIC_URL: ${REXCHECK_PUBLIC_URL:-}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+  TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
   # Fewer malloc arenas: a large, cheap cut in Ruby's resident memory.
   MALLOC_ARENA_MAX: "2"
 
