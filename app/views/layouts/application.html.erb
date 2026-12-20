@@ -37,6 +37,7 @@
     <nav class="nav" aria-label="Main">
       <%= link_to "Pools", root_path, "aria-current": (current_page?(root_path) ? "page" : nil) %>
       <%= link_to "Tokens", analyze_path, "aria-current": (current_page?(analyze_path) ? "page" : nil) %>
+      <%= link_to "Alerts", alerts_path, "aria-current": (current_page?(alerts_path) ? "page" : nil) %>
     </nav>
 
     <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Switch color theme">
@@ -46,6 +47,9 @@
   </header>
 
   <main id="main" class="page" tabindex="-1">
+    <% if notice.present? || alert.present? %>
+      <p class="flash" data-tone="<%= alert.present? ? "danger" : "safe" %>" role="status" data-testid="flash"><%= alert.presence || notice %></p>
+    <% end %>
     <%= yield %>
   </main>
 

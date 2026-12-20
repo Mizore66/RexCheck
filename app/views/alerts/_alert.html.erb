@@ -1,0 +1,22 @@
+<%# One alert in a feed. compact drops the pool name, for the pool's own page.
+    live marks an alert that arrived over the stream, so it flashes once. %>
+<% compact = local_assigns.fetch(:compact, false) %>
+<li id="<%= compact ? "pool-" : "" %><%= dom_id(alert) %>"
+    class="alert-item<%= ' alert-item--new' if local_assigns[:live] %>"
+    data-testid="alert-item"
+    data-alert-kind="<%= alert.kind %>"
+    data-severity="<%= alert.severity %>">
+  <span class="pill" data-tone="<%= severity_tone(alert.severity) %>"><%= severity_label(alert.severity) %></span>
+  <div class="alert-item__body">
+    <p class="alert-item__title">
+      <strong><%= alert.title %></strong>
+      <% unless compact %>
+        <span aria-hidden="true">·</span>
+        <%= link_to pool_label(alert.pool), pool_page_path(alert.pool), class: "alert-item__pool" %>
+        <span class="net"><%= network_name(alert.pool.network_id) %></span>
+      <% end %>
+    </p>
+    <p class="alert-item__detail"><%= alert.detail %></p>
+  </div>
+  <time class="alert-item__time" datetime="<%= PoolAssessment.iso(alert.observed_at) %>"><%= alert_time(alert.observed_at) %></time>
+</li>

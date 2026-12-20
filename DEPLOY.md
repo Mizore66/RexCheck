@@ -12,7 +12,9 @@ visitor ──▶ Cloudflare ──▶ static IP :443 ──▶ Caddy ──▶ 
 | --- | --- |
 | `deploy/lightsail/tofu/` | OpenTofu: instance, static IP, firewall (22, 80, 443), optional key pair |
 | `deploy/lightsail/tofu/imports.tf` | Adopts the server that already exists |
-| `deploy/lightsail/first-boot.sh` | Server setup: swap, Docker, clone, systemd unit |
+| `deploy/lightsail/first-boot.sh` | Server setup: swap, Docker, clone, systemd units |
+| `deploy/lightsail/autodeploy.sh` | Deploys each new `master` commit once CI passed ([Deploying a new version](#deploying-a-new-version)) |
+| `deploy/lightsail/systemd/` | The auto-deploy service and its two-minute timer |
 | `deploy/lightsail/compose.yaml` | Production stack, memory limits, volumes, restart policies |
 | `deploy/lightsail/Caddyfile` | HTTPS and reverse proxy |
 | `deploy/lightsail/.env.example` | The secrets the server needs |
@@ -39,17 +41,14 @@ Either:
 
 ### 2. Run the first-boot steps by hand
 
-The instance was created without a launch script, so run it once. Use branch `claude/sweet-mayer-f87715` until PR #7 is merged, and `master` after that.
+If the instance was created without a launch script, run it once. PR #7 is merged, so use `master`. The script falls back to the public repo's `master` when its two placeholders are left as they are, which also makes it safe to paste whole into Lightsail's launch-script box.
 
 ```bash
-REF=claude/sweet-mayer-f87715
-sudo git clone --branch "$REF" https://github.com/Mizore66/RexCheck.git /opt/rexcheck
-sed -e 's#${repo_url}#https://github.com/Mizore66/RexCheck.git#' -e "s#\${repo_ref}#$REF#" \
-  /opt/rexcheck/deploy/lightsail/first-boot.sh > /tmp/first-boot.sh
-sudo bash /tmp/first-boot.sh
+sudo git clone --branch master https://github.com/Mizore66/RexCheck.git /opt/rexcheck
+sudo bash /opt/rexcheck/deploy/lightsail/first-boot.sh
 ```
 
-The script adds 2 GB of swap and installs Docker and the compose plugin. It finds the clone already in place, gives it to `ubuntu`, and installs `rexcheck.service`. It ends with `first boot done`, and its log is in `/var/log/rexcheck-first-boot.log`.
+The script adds 2 GB of swap and installs Docker and the compose plugin. It finds the clone already in place, gives it to `ubuntu`, installs `rexcheck.service`, and turns on auto-deploy ([Deploying a new version](#deploying-a-new-version)). It ends with `first boot done`, and its log is in `/var/log/rexcheck-first-boot.log`.
 
 **Log out and back in** (or close and reopen the browser SSH) so `ubuntu` can use Docker without `sudo`.
 
@@ -194,13 +193,34 @@ Everything below lives in `deploy/lightsail/.env` on the server. Nothing secret 
 
 ## Deploying a new version
 
+Merging to `master` deploys it. Nothing needs a key or a token:
+
+1. GitHub Actions runs the CI workflow (`.github/workflows/ci.yml`) on the push to `master`: Rails, Python, MCP and Playwright tests.
+2. On the server, `rexcheck-autodeploy.timer` runs `deploy/lightsail/autodeploy.sh` two minutes after each run ends. It fetches `origin/master` and, when that commit has not been deployed yet, asks the public GitHub API whether CI passed on it.
+   - CI still running or not started: it waits and asks again next run.
+   - CI failed: that commit is never deployed. The next commit is considered as usual.
+   - CI passed: it checks the commit out, runs `docker compose up -d --build --remove-orphans --wait`, then checks `/up` through Caddy.
+3. If the containers do not come up healthy or `/up` does not answer 200 within about 2.5 minutes, the commit is marked failed and the last good commit is checked out and started again. A failed commit is not retried; push a fix or revert, and that commit deploys.
+
+`web` runs `rails db:prepare` on every start, so migrations run before Puma serves. A rollback does not undo migrations, so keep migrations additive, as they are now.
+
+The updater only reads `SITE_ADDRESS` from `deploy/lightsail/.env`, to send the health check to the right host. It never changes that file (git leaves ignored files alone, and nothing runs `git clean`). Git runs as `ubuntu`, the checkout's owner; docker runs as root. Runs never overlap (`flock`), and a run is skipped while `rexcheck.service` is still starting the stack at boot.
+
+Useful commands on the server:
+
 ```bash
-ssh -i ~/.ssh/LightsailDefaultKey-ap-southeast-1.pem ubuntu@52.76.145.156
-cd /opt/rexcheck && git pull
-cd deploy/lightsail && docker compose up -d --build
+journalctl -u rexcheck-autodeploy -f          # what it did and why
+systemctl list-timers rexcheck-autodeploy     # when it runs next
+cat /var/lib/rexcheck/deployed                # commit running now
+cat /var/lib/rexcheck/failed                  # last commit that failed to deploy, if any
+sudo rm /var/lib/rexcheck/failed              # retry that commit on the next run
+sudo systemctl start rexcheck-autodeploy      # run it now
+sudo systemctl disable --now rexcheck-autodeploy.timer   # pause auto-deploy
 ```
 
-`web` runs `rails db:prepare` on every start, so pending migrations run before Puma serves; `jobs` waits until `web` is healthy. If the clone is still on the PR branch after the merge, switch once with `git fetch origin master && git checkout master`.
+The GitHub API allows 60 unauthenticated requests an hour per IP. The updater asks only while a new commit is waiting, at most 30 times an hour; if GitHub refuses (403 or 429), it logs it and asks again next run.
+
+A server set up before this existed gets it by running step 5 of `first-boot.sh` by hand: `sudo apt-get install -y jq`, then copy the two files in `deploy/lightsail/systemd/` to `/etc/systemd/system/` and run `sudo systemctl daemon-reload && sudo systemctl enable --now rexcheck-autodeploy.timer`. If the checkout is still on a PR branch, the first deploy switches it to `master`.
 
 ## Memory on the 2 GB plan
 

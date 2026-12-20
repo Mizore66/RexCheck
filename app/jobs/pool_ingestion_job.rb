@@ -90,7 +90,8 @@ class PoolIngestionJob < ApplicationJob
       **poll_cadence(payload),
       observed_at: validation.observed_at,
       observation_clock: validation.observation_clock,
-      processed_at: Time.current
+      processed_at: Time.current,
+      attributes: attrs
     )
   end
 

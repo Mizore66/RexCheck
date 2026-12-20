@@ -1,0 +1,69 @@
+<% content_for :title, pool_label(@pool) %>
+<% tone = assessment_tone(@assessment) %>
+<% scan = @pool.latest_scan %>
+<div id="pool-page"
+     class="stack"
+     data-controller="freshness"
+     data-server-time="<%= @assessed_at.utc.iso8601 %>">
+  <%= turbo_stream_from Alerts::Broadcaster.pool_stream(@pool) %>
+
+  <section class="summary"
+           aria-labelledby="pool-title"
+           data-testid="pool-summary"
+           data-tone="<%= tone %>"
+           data-observed-at="<%= PoolAssessment.iso(@assessment.observed_at) %>"
+           data-expires-at="<%= PoolAssessment.iso(@assessment.expires_at) %>"
+           data-freshness="<%= @assessment.freshness %>">
+    <div>
+      <p class="summary__eyebrow"><%= network_name(@pool.network_id) %> pool</p>
+      <h1 class="summary__symbol summary__symbol--pool" id="pool-title"><%= pool_label(@pool) %></h1>
+      <span data-field="status" class="summary__status"><%= current_status_label(@assessment) %></span>
+    </div>
+    <div class="summary__score">
+      <p class="summary__score-label">Health score</p>
+      <span data-field="score"><%= current_score_label(@assessment) %></span>
+    </div>
+    <div class="summary__facts">
+      <% if (advice = advice_label(@assessment)) %>
+        <span class="summary__rec" data-field="advice"><%= advice %></span>
+      <% end %>
+      <p data-field="note"><%= freshness_note(@assessment) %></p>
+      <p><a href="<%= gecko_pool_url(@pool) %>" target="_blank" rel="noopener noreferrer">Open on GeckoTerminal</a></p>
+    </div>
+    <dl class="summary__readings" aria-label="Latest readings">
+      <div><dt>Liquidity</dt><dd data-field="liquidity"><%= current_usd(@assessment, :reserve_in_usd) %></dd></div>
+      <div><dt>24h volume</dt><dd data-field="volume"><%= current_usd(@assessment, :volume_usd) %></dd></div>
+      <div><dt>Price</dt><dd><%= price_label(scan&.price_usd) %></dd></div>
+      <div><dt>Last trade</dt><dd data-testid="last-trade"><%= last_trade_phrase(scan) %></dd></div>
+    </dl>
+  </section>
+
+  <section class="sheet" aria-labelledby="history-title">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="history-title">History</h2>
+        <p class="lede">Every reading of this pool over the last 24 hours. Markers show when an alert fired.</p>
+      </div>
+    </div>
+    <%= render "pools/history", history: @history %>
+  </section>
+
+  <section class="sheet" aria-labelledby="pool-alerts-title">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="pool-alerts-title">Alerts for this pool</h2>
+        <p class="lede">New alerts appear here as they fire.</p>
+      </div>
+    </div>
+    <div class="sheet__body">
+      <ol id="pool_alerts" class="alert-feed" data-testid="pool-alerts" aria-live="polite">
+        <% @pool.pool_alerts.recent.limit(50).each do |alert| %>
+          <%= render "alerts/alert", alert: alert, compact: true %>
+        <% end %>
+      </ol>
+      <p class="empty alert-feed__empty">No alerts for this pool yet.</p>
+    </div>
+  </section>
+
+  <%= render "pools/subscribe", pool: @pool, subscription: @subscription %>
+</div>

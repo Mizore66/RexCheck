@@ -21,6 +21,10 @@ Acceptance criteria map to these checks. All of them run without GeckoTerminal c
 | Golden 12:00 / 12:01:59 / 12:02:00 / 12:02:10 timeline | `test/integration/golden_timeline_test.rb` |
 | MCP text and JSON, offline, 404, null recommendation, two networks | `mcp_server/freshness.test.js` |
 | Browser expiry without a reload, recovery, late update, narrow viewport | `e2e/freshness.spec.js` |
+| Alert rules, thresholds, cooldown, escalation, late and replayed readings | `test/services/alerts/detector_test.rb`, `test/services/alerts/recording_test.rb`, `test/services/observation_readings_test.rb` |
+| Webhook SSRF policy, HMAC signature, delivery retries, Telegram skipped without a token | `test/services/alerts/webhook_test.rb`, `test/jobs/alert_delivery_test.rb` |
+| Alert pages, subscribe flow, Telegram linking, alerts and history API | `test/integration/alerts_pages_test.rb` |
+| Pool history chart, webhook subscribe, live alert on open pages, signed delivery, dark mode | `e2e/alerts.spec.js` |
 
 ## Regression that was visible on `ca17598`
 

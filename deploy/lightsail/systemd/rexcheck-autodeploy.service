@@ -1,0 +1,13 @@
+# Installed by first-boot.sh. Runs deploy/lightsail/autodeploy.sh straight
+# from the checkout, so changes to the script ship with the next deploy.
+[Unit]
+Description=RexCheck: deploy origin/master once its CI has passed
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/rexcheck/deploy/lightsail/autodeploy.sh
+TimeoutStartSec=1800
+Nice=5

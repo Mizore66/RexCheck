@@ -118,6 +118,26 @@ A fresh body still includes `status`, `health_score`, `recommendation`, and `fla
 
 Tests and the local benchmark are in [docs/TEST_PLAN.md](docs/TEST_PLAN.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
+## Rug and liquidity alerts
+
+Every new reading of a pool is compared with that pool's own last hour. Four rules raise an alert:
+
+| Rule | Warning | Critical |
+|---|---|---|
+| Liquidity falls from its 60-minute peak | 25% | 50% |
+| Price falls from its 60-minute high, or rises from its low | 20% | 40% |
+| A pool that was trading has no trades for 30 minutes | ✓ | |
+| The health score drops into a worse band | to WARNING | to DANGER |
+
+All the thresholds are in one file, `config/alert_rules.yml`. The rules are a pure function of the pool's stored readings (`pool_scans`, which now also keeps price and trade counts), so each one is unit tested on its own. Alerts run in the same transaction that records the reading, and only for the newest reading. A late or replayed observation never alerts. A 30-minute cooldown per rule and pool stops repeats, unless the new event is more severe.
+
+Alerts stream live to the dashboard, to `/alerts`, and to each pool's page at `/pools/:network/:address`. The pool page shows that pool's history as three small charts: health score, liquidity, and price. Anyone can subscribe to a pool's alerts without an account:
+
+- **Webhook:** a JSON POST signed with HMAC-SHA256. URLs must be public https addresses, which guards against requests to internal services (SSRF).
+- **Telegram:** optional. It is greyed out until `TELEGRAM_BOT_TOKEN` is set.
+
+Delivery runs on the existing Solid Queue worker, with retries. See **[docs/ALERTS.md](docs/ALERTS.md)** for the payload, how to verify signatures, Telegram setup, and the API.
+
 ## Health Score Algorithm
 
 | Check | Condition | Penalty | Flag |

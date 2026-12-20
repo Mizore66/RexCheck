@@ -6,6 +6,19 @@
   <%= turbo_stream_from "dashboard_stats" %>
   <%= render partial: "dashboard/stats", locals: { stats: @stats } %>
 
+  <section class="sheet" aria-labelledby="alerts-title" data-testid="dashboard-alerts">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="alerts-title">Live alerts</h2>
+        <p class="lede">Sudden liquidity drops, sharp price moves, and pools that stop trading.</p>
+      </div>
+      <%= link_to "All alerts", alerts_path, class: "chip" %>
+    </div>
+    <div class="sheet__body">
+      <%= render "alerts/feed", alerts: @alerts, short: true %>
+    </div>
+  </section>
+
   <section class="sheet" aria-labelledby="map-title">
     <div class="sheet__head">
       <div>

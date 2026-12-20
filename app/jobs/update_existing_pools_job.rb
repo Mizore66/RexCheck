@@ -88,7 +88,8 @@ class UpdateExistingPoolsJob < ApplicationJob
       flags: scored.flags,
       observed_at: validation.observed_at,
       observation_clock: "rails_fetch",
-      processed_at: Time.current
+      processed_at: Time.current,
+      attributes: result.attributes
     )
     if outcome.status == :replay
       pool.update!(last_refresh_error: nil, last_refresh_failed_at: nil)

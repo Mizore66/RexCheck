@@ -1,0 +1,69 @@
+<% content_for :title, "Your alert subscription" %>
+<div class="stack">
+  <section class="sheet sheet--pad manage" aria-labelledby="manage-title" data-testid="subscription">
+    <p class="summary__eyebrow">Alerts for <%= link_to pool_label(@pool), pool_page_path(@pool) %> · <%= network_name(@pool.network_id) %></p>
+    <h1 class="lookup__title" id="manage-title">Your subscription</h1>
+    <p class="lede">Bookmark this page. Anyone with its link can change or stop this subscription, so keep it private.</p>
+
+    <dl class="facts">
+      <div><dt>Sent by</dt><dd><%= @subscription.webhook? ? "Webhook" : "Telegram" %></dd></div>
+      <div><dt>Sent to</dt><dd><%= @subscription.target_label %></dd></div>
+      <div><dt>Which alerts</dt><dd><%= @subscription.min_severity == "critical" ? "Critical only" : "Warnings and critical" %></dd></div>
+      <div>
+        <dt>Status</dt>
+        <dd data-testid="subscription-status">
+          <%= { "active" => "Active", "pending" => "Waiting for Telegram", "disabled" => "Stopped after repeated failures" }.fetch(@subscription.status) %>
+        </dd>
+      </div>
+      <% if @subscription.last_error.present? %>
+        <div><dt>Last problem</dt><dd><%= @subscription.last_error %></dd></div>
+      <% end %>
+    </dl>
+
+    <% if @subscription.pending? && (link = @subscription.telegram_link) %>
+      <p class="callout">
+        One more step: <a href="<%= link %>" target="_blank" rel="noopener noreferrer" data-testid="telegram-link">open the RexCheck bot in Telegram</a> and press <strong>Start</strong>. Alerts begin as soon as the bot knows your chat.
+      </p>
+    <% end %>
+
+    <% if @subscription.webhook? %>
+      <details class="secret">
+        <summary>Signing secret, to check that a webhook came from RexCheck</summary>
+        <p>Each request carries <code>X-RexCheck-Timestamp</code> and <code>X-RexCheck-Signature: sha256=&lt;hex&gt;</code>, the HMAC-SHA256 of <code>timestamp + "." + body</code> with this secret.</p>
+        <code class="secret__value" data-testid="signing-secret"><%= @subscription.signing_secret %></code>
+      </details>
+    <% end %>
+
+    <div class="actions">
+      <%= button_to "Send a test alert", test_alert_subscription_path(@subscription.token), class: "btn btn--compact", disabled: !@subscription.active? %>
+      <%= button_to "Unsubscribe", alert_subscription_path(@subscription.token), method: :delete, class: "btn btn--compact btn--quiet", form: { data: { turbo_confirm: "Stop sending this pool's alerts here?" } } %>
+    </div>
+  </section>
+
+  <section class="sheet" aria-labelledby="deliveries-title">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="deliveries-title">Recent deliveries</h2>
+        <p class="lede">Failed sends are retried a few times over about five minutes.</p>
+      </div>
+    </div>
+    <div class="sheet__body">
+      <% if @deliveries.any? %>
+        <ul class="alert-feed">
+          <% @deliveries.each do |delivery| %>
+            <li class="alert-item">
+              <span class="pill" data-tone="<%= { "delivered" => "safe", "failed" => "danger" }.fetch(delivery.status, "none") %>"><%= delivery.status.capitalize %></span>
+              <div class="alert-item__body">
+                <p class="alert-item__title"><strong><%= delivery.pool_alert.title %></strong></p>
+                <p class="alert-item__detail"><%= delivery.error.presence || delivery.pool_alert.detail %></p>
+              </div>
+              <time class="alert-item__time" datetime="<%= PoolAssessment.iso(delivery.created_at) %>"><%= alert_time(delivery.created_at) %></time>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="empty">Nothing sent yet.</p>
+      <% end %>
+    </div>
+  </section>
+</div>
