@@ -21,6 +21,7 @@ from typing import Any, Awaitable, Callable
 import aiohttp
 
 REDIS_QUEUE_KEY = "rexcheck:raw_pools"
+MULTI_POOL_LIMIT = 30  # keyless /pools/multi accepts up to 30 addresses
 REPLAY_TTL_SECONDS = 600
 MAX_RETRY_AFTER_SECONDS = 30
 DEFAULT_ATTEMPTS = 2
@@ -63,7 +64,13 @@ def _symbol_from_provider(relationships: dict, included: list | None, role: str)
     return None
 
 
-def build_payload(pool_data: dict, network: str, observed_at: str, included: list | None = None) -> dict | None:
+def build_payload(
+    pool_data: dict,
+    network: str,
+    observed_at: str,
+    included: list | None = None,
+    poll: dict | None = None,
+) -> dict | None:
     attrs = pool_data.get("attributes") or {}
     if not isinstance(attrs, dict):
         return None
@@ -97,6 +104,11 @@ def build_payload(pool_data: dict, network: str, observed_at: str, included: lis
         payload["base_token_symbol"] = base_symbol
     if quote_symbol:
         payload["quote_token_symbol"] = quote_symbol
+    if poll:
+        # How often the scheduler checks this pool. Rails uses it to say how
+        # long this reading stays current, and shows it to people.
+        payload["poll_interval_seconds"] = int(poll["interval"])
+        payload["poll_tier"] = str(poll["tier"])
     payload["event_id"] = event_id(network, address, observed_at)
     return payload
 
@@ -118,6 +130,51 @@ class FetchPage:
     observed_at: str | None = None
     error: str | None = None
     included: list | None = None
+    retry_after: float | None = None
+
+
+def _retry_after(resp) -> float | None:
+    try:
+        return max(0.0, float(resp.headers.get("Retry-After", "")))
+    except (TypeError, ValueError):
+        return None
+
+
+async def fetch_pools_multi(
+    session: aiohttp.ClientSession,
+    network: str,
+    addresses: list[str],
+    *,
+    api_base: str,
+    clock: Callable[[], datetime] | None = None,
+) -> FetchPage:
+    """Up to 30 pools of one network in one call. A single attempt: the
+    scheduler owns retries and backoff, so a 429 is returned, not slept on."""
+    clock = clock or (lambda: datetime.now(timezone.utc))
+    if not addresses:
+        return FetchPage(pools=[], error="no_addresses")
+    if len(addresses) > MULTI_POOL_LIMIT:
+        raise ValueError(f"at most {MULTI_POOL_LIMIT} addresses per call")
+    url = f"{api_base}/networks/{network}/pools/multi/{','.join(addresses)}"
+    params = {"include": "base_token,quote_token"}
+    headers = {"Accept": "application/json;version=20230302", "User-Agent": "rexcheck-worker/1.0"}
+    try:
+        async with session.get(url, params=params, headers=headers, timeout=15) as resp:
+            if resp.status == 429:
+                return FetchPage(pools=[], error="http_429", retry_after=_retry_after(resp))
+            if resp.status != 200:
+                return FetchPage(pools=[], error=f"http_{resp.status}")
+            data = await resp.json()
+            pools = data.get("data", [])
+            if not isinstance(pools, list):
+                return FetchPage(pools=[], error="bad_payload")
+            return FetchPage(pools=pools, observed_at=format_utc(clock()), included=data.get("included") or [])
+    except TimeoutError:
+        return FetchPage(pools=[], error="timeout")
+    except aiohttp.ClientError:
+        return FetchPage(pools=[], error="http_error")
+    except ValueError:
+        return FetchPage(pools=[], error="bad_payload")
 
 
 async def fetch_new_pools(
@@ -149,7 +206,7 @@ async def fetch_new_pools(
                     if attempt < max_attempts:
                         await sleeper(retry_after)
                         continue
-                    return FetchPage(pools=[], error="http_429")
+                    return FetchPage(pools=[], error="http_429", retry_after=_retry_after(resp))
 
                 if resp.status != 200:
                     return FetchPage(pools=[], error=f"http_{resp.status}")

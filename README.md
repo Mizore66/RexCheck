@@ -30,6 +30,29 @@ rexcheck is a **two-part hybrid system**:
                                          └──────────┘          └──────────────┘
 ```
 
+## How pools are polled
+
+GeckoTerminal's keyless API is documented at about **5 calls a minute**, shared by everyone on the same IP and lowered under load ([CoinGecko docs](https://docs.coingecko.com/docs/keyless-public-api)). Rather than re-reading the same few pages on a fixed timer, the worker schedules each pool by how much it trades (`worker/scheduler.py`, `worker/poller.py`):
+
+| Tier | Checked every | When |
+|------|---------------|------|
+| Busy | 1 min | 60+ trades or $50k+ volume in the last hour, or under an hour old |
+| Active | 3 min | 6+ trades in the last hour |
+| Quiet | 10 min | at least one trade in the last day |
+| Dormant | 30 min | no trades in a day, or GeckoTerminal stopped returning the pool |
+
+- **One budget.** Every call spends a token from a bucket that refills at `GECKO_CALLS_PER_MINUTE`. The worker cannot go faster than that, however many pools there are.
+- **Most overdue first.** Lateness is measured against each pool's own interval, so a busy pool a minute late beats a dormant pool five minutes late. New-pool discovery competes in the same queue.
+- **Batching.** One `/pools/multi` call returns up to 30 pools of a network, so each call refreshes the most overdue pools and tops up with ones due soon. Five calls a minute cover up to 150 pool checks.
+- **Backoff.** A 429 pauses *every* call for 30 s, doubling on repeats up to 10 min, or longer if the server says so. Errors pause for 5 s, doubling. The bucket refills only after the pause.
+- **Caching.** Responses carry `s-maxage=60`, so no pool is asked for more than once a minute. The schedule is saved in Redis, so a restart does not re-poll everything at once.
+
+**Freshness follows the cadence.** Each reading records the interval its pool was checked at. It stays current until the next check is due, plus two minutes of grace: three minutes for a busy pool, 32 for a dormant one. A missed check therefore makes a reading stale. If the pools need more calls than the budget allows, the dashboard says so and the most overdue pools show as stale rather than the TTL being stretched.
+
+**Where people see it.** Each pool row says how often it is checked ("Checked every 1 min · Busy"). The dashboard's "How often pools are checked" panel shows calls used against the budget and pools per tier, and refreshes every 15 seconds. The same data is at `GET /api/v1/scheduler`, and `pool_status` gains `poll_interval_seconds`, `poll_tier` and `ttl_seconds`.
+
+**Hand-off with Rails.** The worker publishes its status to Redis with a three-minute expiry. While that key exists, `UpdateExistingPoolsJob` stops calling GeckoTerminal and only hands the worker its pool list. If the worker stops, the key expires and Rails' old rotation resumes. Details are in [docs/FRESHNESS.md](docs/FRESHNESS.md#polling-scheduler).
+
 ## Quick start
 
 See **[RUNNING.md](RUNNING.md)** for prerequisites, Docker and native setups, database preparation, troubleshooting, and optional ML training steps.

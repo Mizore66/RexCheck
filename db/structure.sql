@@ -118,7 +118,9 @@ CREATE TABLE public.pool_scans (
     trades_m30 integer,
     trades_h1 integer,
     trades_h24 integer,
-    last_trade_at timestamp(6) without time zone
+    last_trade_at timestamp(6) without time zone,
+    poll_interval_seconds integer,
+    poll_tier character varying
 );
 
 
@@ -1167,6 +1169,7 @@ ALTER TABLE ONLY public.solid_queue_scheduled_executions
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20260521000001'),
 ('20260520000001'),
 ('20260501000001'),
 ('20260428011505'),

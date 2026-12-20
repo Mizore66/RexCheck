@@ -94,4 +94,14 @@
       </div>
     <% end %>
   </section>
+
+  <section class="sheet" aria-labelledby="polling-title">
+    <div class="sheet__head">
+      <div>
+        <h2 class="h2" id="polling-title">How often pools are checked</h2>
+        <p class="lede">GeckoTerminal's free API allows a few calls a minute, shared by every pool. Busy pools are checked often and quiet ones rarely, so the budget goes where prices move.</p>
+      </div>
+    </div>
+    <%= render "polling/panel", at: @assessed_at %>
+  </section>
 </div>

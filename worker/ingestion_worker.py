@@ -1,21 +1,29 @@
 """
 rexcheck Ingestion Worker
 =========================
-Continuously polls the GeckoTerminal API for pools and pushes observations to
-the Redis queue `rexcheck:raw_pools`. Unchanged volume is not treated as a
-duplicate. Only the same observation event is replay-suppressed, and only
-after a successful queue write.
+Polls GeckoTerminal and pushes observations to the Redis queue
+`rexcheck:raw_pools`, where Rails scores them.
+
+Polling is scheduled, not a fixed loop (see scheduler.py and poller.py):
+busy pools are checked every minute and quiet ones every 10 to 30 minutes,
+within one shared budget of calls per minute, with backoff on 429s and errors.
+Each observation carries the interval it is checked at, so Rails can say how
+long the reading stays current.
 
 Usage:
     python ingestion_worker.py
 
 Environment Variables:
-    REDIS_URL           - Redis connection URL (default: redis://localhost:6379/0)
-    POLL_INTERVAL       - Seconds between polling cycles (default: 30)
-    NETWORKS            - Comma-separated list of networks to monitor
-                          (default: eth,solana,base,arbitrum,polygon_pos,bsc,avalanche,optimism)
-    GECKO_API_BASE_URL  - GeckoTerminal API base URL
-                          (default: https://api.geckoterminal.com/api/v2)
+    REDIS_URL                   Redis connection URL (default: redis://localhost:6379/0)
+    NETWORKS                    Comma-separated networks to discover new pools on
+                                (default: eth,solana,base,arbitrum,polygon_pos,bsc,avalanche,optimism)
+    GECKO_API_BASE_URL          GeckoTerminal API base URL
+                                (default: https://api.geckoterminal.com/api/v2)
+    GECKO_CALLS_PER_MINUTE      Call budget (default: 5, the keyless limit CoinGecko
+                                documents as "~5 calls/min, dynamic")
+    DISCOVERY_INTERVAL_SECONDS  How often each network's new-pools page is read (default: 600)
+    MAX_TRACKED_POOLS           Pools the scheduler keeps checking (default: 3000)
+    POLL_INTERVAL               No longer used; the scheduler sets each pool's interval.
 """
 
 import asyncio
@@ -25,18 +33,13 @@ import os
 import signal
 import sys
 import time
-from datetime import datetime, timezone
-from typing import Any
 
 import aiohttp
 import redis
 from dotenv import load_dotenv
-from observation import (
-    REDIS_QUEUE_KEY,
-    build_payload,
-    enqueue_observation,
-    fetch_new_pools,
-)
+from observation import REDIS_QUEUE_KEY
+from poller import Poller
+from scheduler import Planner, RateBudget
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -45,16 +48,18 @@ from observation import (
 load_dotenv()
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-POLL_INTERVAL = int(os.getenv("POLL_INTERVAL", "30"))
-NETWORKS = os.getenv(
-    "NETWORKS",
-    "eth,solana,base,arbitrum,polygon_pos,bsc,avalanche,optimism"
-).split(",")
+NETWORKS = [
+    network.strip()
+    for network in os.getenv("NETWORKS", "eth,solana,base,arbitrum,polygon_pos,bsc,avalanche,optimism").split(",")
+    if network.strip()
+]
 GECKO_API_BASE_URL = os.getenv(
     "GECKO_API_BASE_URL",
     "https://api.geckoterminal.com/api/v2"
 )
-MAX_PAGES_PER_NETWORK = 3  # Fetch up to 3 pages per network per cycle
+GECKO_CALLS_PER_MINUTE = float(os.getenv("GECKO_CALLS_PER_MINUTE", "5"))
+DISCOVERY_INTERVAL_SECONDS = int(os.getenv("DISCOVERY_INTERVAL_SECONDS", "600"))
+MAX_TRACKED_POOLS = int(os.getenv("MAX_TRACKED_POOLS", "3000"))
 
 # ---------------------------------------------------------------------------
 # Structured JSON Logging (Datadog-compatible)
@@ -140,91 +145,45 @@ def get_redis_client() -> redis.Redis:
 
 
 # ---------------------------------------------------------------------------
-# Main Poll Cycle
-# ---------------------------------------------------------------------------
-
-
-async def poll_cycle(
-    session: aiohttp.ClientSession,
-    redis_client: redis.Redis,
-) -> int:
-    """
-    Run a single polling cycle across all configured networks.
-    Returns the number of new pools pushed to Redis.
-    """
-    new_count = 0
-
-    for network in NETWORKS:
-        network = network.strip()
-        if not network:
-            continue
-
-        for page in range(1, MAX_PAGES_PER_NETWORK + 1):
-            if shutdown_event.is_set():
-                return new_count
-
-            page_result = await fetch_new_pools(
-                session,
-                network,
-                page,
-                api_base=GECKO_API_BASE_URL,
-            )
-            if page_result.error:
-                logger.error(
-                    f"Skipping {network} page {page} after {page_result.error}. "
-                    "No observation time was stamped."
-                )
-                continue
-            if not page_result.pools:
-                break
-
-            page_new = 0
-            for pool_data in page_result.pools:
-                try:
-                    payload = build_payload(
-                        pool_data,
-                        network,
-                        page_result.observed_at,
-                        included=page_result.included,
-                    )
-                    if payload is None:
-                        continue
-                    outcome = enqueue_observation(redis_client, payload)
-                except Exception:
-                    logger.exception(
-                        "Queue write failed; replay marker was not set for %s",
-                        pool_data.get("attributes", {}).get("address", ""),
-                    )
-                    continue
-
-                if outcome == "replay":
-                    emit_duplicate_dropped(
-                        network=network,
-                        pool_address=payload["pool_address"],
-                    )
-                    continue
-
-                emit_ingested_pool(network=network, pool_address=payload["pool_address"])
-                page_new += 1
-                new_count += 1
-
-            logger.info(
-                f"[{network}] Page {page}: {page_new} observations queued "
-                f"(replayed {len(page_result.pools) - page_new})"
-            )
-
-            # Small delay between pages to respect rate limits
-            await asyncio.sleep(1.5)
-
-        # Small delay between networks
-        await asyncio.sleep(0.5)
-
-    return new_count
-
-
-# ---------------------------------------------------------------------------
 # Worker Main Loop
 # ---------------------------------------------------------------------------
+
+
+def build_poller(session: aiohttp.ClientSession, redis_client: redis.Redis) -> Poller:
+    planner = Planner(
+        networks=NETWORKS,
+        discovery_interval=DISCOVERY_INTERVAL_SECONDS,
+        max_tracked=MAX_TRACKED_POOLS,
+    )
+    budget = RateBudget(per_minute=GECKO_CALLS_PER_MINUTE)
+    return Poller(
+        planner=planner,
+        budget=budget,
+        redis=redis_client,
+        session=session,
+        api_base=GECKO_API_BASE_URL,
+        on_queued=lambda network, address: emit_ingested_pool(network=network, pool_address=address),
+    )
+
+
+async def report(poller: Poller, redis_client: redis.Redis) -> None:
+    """One log line and a few metrics a minute."""
+    while not shutdown_event.is_set():
+        try:
+            await asyncio.wait_for(shutdown_event.wait(), timeout=60)
+            return
+        except asyncio.TimeoutError:
+            pass
+        status = poller.status(time.time())
+        tiers = ", ".join(f"{t['label'].lower()} {t['count']}" for t in status["tiers"])
+        queue_size = redis_client.llen(REDIS_QUEUE_KEY)
+        emit_queue_depth(queue_size)
+        logger.info(
+            f"Scheduler: {status['calls_last_minute']}/{status['budget_per_minute']:g} calls last minute | "
+            f"needs {status['demand_per_minute']}/min | tracked {status['tracked']} ({tiers}) | "
+            f"queue {queue_size}"
+            + (f" | paused until {status['paused_until']}" if status["paused_until"] else "")
+        )
 
 
 async def main():
@@ -232,9 +191,12 @@ async def main():
     logger.info("=" * 60)
     logger.info("rexcheck Ingestion Worker starting up")
     logger.info(f"  Redis URL:      {REDIS_URL}")
-    logger.info(f"  Poll interval:  {POLL_INTERVAL}s")
+    logger.info(f"  Call budget:    {GECKO_CALLS_PER_MINUTE:g} per minute")
     logger.info(f"  Networks:       {', '.join(NETWORKS)}")
+    logger.info(f"  Discovery:      every {DISCOVERY_INTERVAL_SECONDS}s per network")
     logger.info(f"  API Base:       {GECKO_API_BASE_URL}")
+    if os.getenv("POLL_INTERVAL"):
+        logger.info("  POLL_INTERVAL is set but no longer used: the scheduler sets each pool's interval.")
     logger.info("=" * 60)
 
     redis_client = get_redis_client()
@@ -247,43 +209,11 @@ async def main():
         logger.critical(f"✗ Cannot connect to Redis: {e}")
         sys.exit(1)
 
-    connector = aiohttp.TCPConnector(limit=10, limit_per_host=5)
+    connector = aiohttp.TCPConnector(limit=4, limit_per_host=2)
 
     async with aiohttp.ClientSession(connector=connector) as session:
-        cycle = 0
-        while not shutdown_event.is_set():
-            cycle += 1
-            start = time.monotonic()
-
-            logger.info(f"─── Poll Cycle #{cycle} ───")
-
-            try:
-                new_pools = await poll_cycle(session, redis_client)
-                elapsed = time.monotonic() - start
-                queue_size = redis_client.llen(REDIS_QUEUE_KEY)
-
-                # Emit Datadog metrics
-                emit_poll_cycle_duration(elapsed, cycle)
-                emit_queue_depth(queue_size)
-
-                logger.info(
-                    f"Cycle #{cycle} complete: {new_pools} new pools | "
-                    f"Queue depth: {queue_size} | "
-                    f"Duration: {elapsed:.2f}s",
-                    extra={"cycle": cycle, "duration": elapsed}
-                )
-            except Exception as e:
-                logger.error(f"Error in poll cycle #{cycle}: {e}", exc_info=True)
-
-            # Wait for next cycle or shutdown
-            try:
-                await asyncio.wait_for(
-                    shutdown_event.wait(),
-                    timeout=POLL_INTERVAL,
-                )
-                break  # Shutdown signaled
-            except asyncio.TimeoutError:
-                pass  # Normal — timeout means it's time for next cycle
+        poller = build_poller(session, redis_client)
+        await asyncio.gather(poller.run(shutdown_event), report(poller, redis_client))
 
     logger.info("Worker shut down gracefully. Goodbye!")
 

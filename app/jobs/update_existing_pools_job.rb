@@ -1,15 +1,26 @@
 class UpdateExistingPoolsJob < ApplicationJob
   queue_as :default
 
-  # Ten requests per minute stays inside the public GeckoTerminal budget.
-  # Five slots always revisit the newest pools. The other five rotate older pools.
-  # Pools beyond that capacity age out of the freshness TTL instead of the TTL growing.
+  # The fallback refresh, used only while the worker's polling scheduler is
+  # not running (see PollSchedule). While it runs, this job only hands the
+  # scheduler the pools Rails knows, so the two never spend the same
+  # GeckoTerminal rate limit twice.
+  #
+  # Fallback: five slots always revisit the newest pools. The other five
+  # rotate older pools. Pools beyond that capacity age out of the freshness
+  # TTL instead of the TTL growing.
   BATCH_SIZE = 10
   MAX_ATTEMPTS = 2
 
   class_attribute :client, instance_accessor: false
 
   def perform
+    if PollSchedule.running?
+      tracked = PollSchedule.track!(Pool.select(:network_id, :pool_address))
+      AssessmentLog.emit("refresh_delegated", tracked_pools: tracked)
+      return
+    end
+
     latest_pools = Pool.order(created_at: :desc).limit(5).to_a
     remaining = BATCH_SIZE - latest_pools.size
     oldest_pools = if remaining.positive?

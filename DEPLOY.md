@@ -185,7 +185,7 @@ Everything below lives in `deploy/lightsail/.env` on the server. Nothing secret 
 | `DATABASE_HOST`, `DATABASE_USERNAME` | Fixed in `compose.yaml` (`db`, `rexcheck`). |
 | `REDIS_URL` | Fixed in `compose.yaml` (`redis://redis:6379/0`). |
 | `RAILS_ENV`, `RAILS_MAX_THREADS` | Fixed in `compose.yaml` (`production`, `5`). |
-| `POLL_INTERVAL`, `NETWORKS`, `GECKO_API_BASE_URL` | `.env`, optional; defaults match the root example. |
+| `GECKO_CALLS_PER_MINUTE`, `DISCOVERY_INTERVAL_SECONDS`, `MAX_TRACKED_POOLS`, `NETWORKS`, `GECKO_API_BASE_URL` | `.env`, optional; defaults match the root example. `POLL_INTERVAL` is no longer used. |
 | `DEXGUARD_USE_HEURISTIC_SCORE`, `REXCHECK_FRESHNESS_TTL_SECONDS` | `.env`, optional; defaults `false` and `180`. |
 | `AWS_*` | Not used. Nothing stores files yet, so Active Storage uses local disk. |
 | (new) `SITE_ADDRESS` | `.env`, required. `http://52.76.145.156` before DNS, then the hostname. |

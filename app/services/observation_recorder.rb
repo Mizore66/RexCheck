@@ -11,7 +11,7 @@
 class ObservationRecorder
   Result = Struct.new(:status, :scan, keyword_init: true)
 
-  def self.record!(pool:, volume_usd:, reserve_in_usd:, health_score:, flags:, observed_at:, observation_clock:, processed_at: Time.current, attributes: nil)
+  def self.record!(pool:, volume_usd:, reserve_in_usd:, health_score:, flags:, observed_at:, observation_clock:, processed_at: Time.current, attributes: nil, poll_interval_seconds: nil, poll_tier: nil)
     unless PoolAssessment.acceptable_score?(health_score)
       AssessmentLog.emit(
         "observation_rejected",
@@ -49,6 +49,8 @@ class ObservationRecorder
         reserve_in_usd: reserve_in_usd,
         health_score: health_score.round,
         flags: Array(flags),
+        poll_interval_seconds: poll_interval_seconds,
+        poll_tier: poll_tier,
         scanned_at: processed_at,
         observed_at: observed_at,
         observation_clock: observation_clock,
