@@ -50,12 +50,14 @@ RUN SECRET_KEY_BASE=placeholder_for_precompile \
 RUN rm -rf node_modules tmp/cache
 
 # Stage 2: Production Runtime
+# postgresql-client provides psql, which db:prepare uses to load db/structure.sql.
 FROM ruby:3.3-slim AS runtime
 
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y \
     curl \
     libpq5 \
+    postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
@@ -67,6 +69,9 @@ WORKDIR /app
 # Copy built artifacts
 COPY --from=builder /usr/local/bundle /usr/local/bundle
 COPY --from=builder /app /app
+
+# Puma writes tmp/pids/server.pid; tmp/ and log/ are excluded from the build context.
+RUN mkdir -p tmp/pids tmp/cache log storage
 
 # Set ownership
 RUN chown -R rails:rails /app

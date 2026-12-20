@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and edit. Every value here has a default; set only what differs.
+# region              = "ap-southeast-5"
+# availability_zone   = "ap-southeast-5a"
+# bundle_id           = "small_3_0"   # $12, 2 GB. Use "medium_3_0" ($24, 4 GB) if memory is tight.
+# ssh_public_key_path = "~/.ssh/rexcheck_lightsail.pub"
+# ssh_cidrs           = ["203.0.113.10/32"]
