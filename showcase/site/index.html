@@ -41,6 +41,7 @@
     <a href="#board">Board</a>
     <a href="#one-number">Score</a>
     <a href="#token">Tokens</a>
+    <a href="#alerts">Alerts</a>
   </nav>
   <a class="btn btn-cta hd-cta" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
   <button class="hd-menu" type="button" aria-expanded="false" aria-controls="menu"><span class="hd-menu-t">Menu</span><i aria-hidden="true"></i></button>
@@ -51,6 +52,7 @@
     <a href="#board"><span class="mn-n">01</span>Board</a>
     <a href="#one-number"><span class="mn-n">02</span>Score</a>
     <a href="#token"><span class="mn-n">03</span>Tokens</a>
+    <a href="#alerts"><span class="mn-n">04</span>Alerts</a>
   </nav>
   <div class="mn-reading" aria-hidden="true">
     <p class="mn-pair"><span class="js-mn-pair">WETH / USDC</span> · <span class="js-mn-net">Ethereum</span></p>
@@ -277,7 +279,101 @@
   </div>
 </section>
 
-<!-- ───────── 6 · check a pool ───────── -->
+<!-- ───────── 6 · alerts: hear it when a pool turns ───────── -->
+<section class="al" id="alerts" data-beat="alerts" data-tone="ink" aria-labelledby="al-h">
+  <span class="x-dots" aria-hidden="true"></span>
+  <div class="al-grid">
+    <div class="al-txt">
+      <h2 class="x-h2" id="al-h"><span class="ln"><span>Hear it when</span></span> <span class="ln"><span>a pool turns.</span></span></h2>
+      <p class="x-lede rv d2">RexCheck checks every new reading against the pool’s own last hour. When liquidity is pulled, the price swings, trading stops or the score drops a band, it sends an alert to your webhook or Telegram.</p>
+      <ul class="al-rules rv d3" aria-label="Alert rules">
+        <li data-kind="liquidity_drop"><span class="al-rn">Liquidity drop</span><span class="al-rw">Falls from its 1-hour peak</span><span class="al-rt"><i data-sev="warning"></i>25%<i data-sev="critical"></i>50%</span></li>
+        <li data-kind="price_move"><span class="al-rn">Price move</span><span class="al-rw">Falls from its 1-hour high, or rises from its low</span><span class="al-rt"><i data-sev="warning"></i>20%<i data-sev="critical"></i>40%</span></li>
+        <li data-kind="went_quiet"><span class="al-rn">Trading stopped</span><span class="al-rw">No trades in 30 minutes, after 12 or more an hour</span><span class="al-rt"><i data-sev="warning"></i>always</span></li>
+        <li data-kind="health_downgrade"><span class="al-rn">Score drop</span><span class="al-rw">The score falls into a worse band</span><span class="al-rt"><i data-sev="warning"></i>WARNING<i data-sev="critical"></i>DANGER</span></li>
+      </ul>
+      <p class="al-key rv d3"><span><i data-sev="warning"></i>Warning: look now</span><span><i data-sev="critical"></i>Critical: looks like a rug</span></p>
+      <p class="al-cool rv d4">The same rule on the same pool stays silent for 30 minutes, unless it gets worse.</p>
+    </div>
+
+    <div class="al-pool rv d2" aria-labelledby="al-pool-h">
+      <div class="al-pool-head">
+        <h3 id="al-pool-h"><b>RUG / WETH</b><span class="al-dot" aria-hidden="true"></span><span>Base</span></h3>
+        <span class="al-clock tab" id="al-clock">12:00</span>
+        <button class="al-replay" type="button" id="al-replay">Replay</button>
+      </div>
+      <div class="al-chart" aria-hidden="true">
+        <svg id="al-svg" viewBox="0 0 600 190" preserveAspectRatio="none">
+          <line class="al-peak" id="al-peak" x1="0" x2="600" y1="0" y2="0"/>
+          <path class="al-price" id="al-price" d=""/>
+          <path class="al-liq" id="al-liq" d=""/>
+          <g id="al-marks"></g>
+        </svg>
+        <span class="al-peak-t tab" id="al-peak-t">1-hour peak</span>
+        <p class="al-legend tab"><span class="al-lg-liq">Liquidity <b id="al-v-liq">$251K</b></span><span class="al-lg-price">Price <b id="al-v-price">$0.0412</b></span><span class="al-lg-score">Score <b id="al-v-score">83</b></span></p>
+        <span class="al-bands" id="al-bands"></span>
+      </div>
+      <ol class="al-feed" id="al-feed" aria-label="Alerts on this pool, newest first"></ol>
+      <template id="al-item-t">
+        <li class="al-item">
+          <i class="al-sev" aria-hidden="true"></i>
+          <div class="al-body"><p class="al-title"><b></b><span class="al-sevw"></span></p><p class="al-detail"></p></div>
+          <span class="al-meta tab"><time></time><em></em></span>
+        </li>
+      </template>
+      <p class="al-foot">Illustrative pool. One reading every 3 minutes, sped up. The alerts come from RexCheck’s own rules.</p>
+    </div>
+
+    <aside class="al-out rv d3" aria-labelledby="al-out-h">
+      <h3 class="al-out-h" id="al-out-h">Your subscription</h3>
+      <div class="al-ctl">
+        <span class="al-ctl-l" id="al-ch-l">Send to</span>
+        <div class="al-seg" role="group" aria-labelledby="al-ch-l">
+          <button type="button" data-ch="telegram" aria-pressed="true">Telegram</button>
+          <button type="button" data-ch="webhook" aria-pressed="false">Webhook</button>
+        </div>
+        <span class="al-ctl-l" id="al-min-l">Alert me on</span>
+        <div class="al-seg" role="group" aria-labelledby="al-min-l">
+          <button type="button" data-min="warning" aria-pressed="true">Warnings and up</button>
+          <button type="button" data-min="critical" aria-pressed="false">Critical only</button>
+        </div>
+      </div>
+      <div class="al-msg" id="al-msg" data-ch="telegram" data-empty="1">
+        <p class="al-msg-wait">Nothing sent yet. The pool looks calm.</p>
+        <div class="al-tg">
+          <p class="al-tg-who">RexCheck alerts bot</p>
+          <p class="al-tg-b"><span class="al-tg-icon" aria-hidden="true"></span><b class="al-tg-title"></b> · <span class="al-tg-pool">RUG / WETH</span><span class="al-tg-detail"></span><span class="al-tg-url">https://rexcheck.example/pools/base/0x7c1e…a9d2</span></p>
+        </div>
+        <pre class="al-wh" aria-label="Webhook request"><code><span class="al-wh-h">POST /your/endpoint</span>
+<span class="al-wh-h">X-RexCheck-Event: pool_alert</span>
+<span class="al-wh-h">X-RexCheck-Timestamp: <b id="al-wh-ts">1780315290</b></span>
+<span class="al-wh-h">X-RexCheck-Signature: sha256=<b id="al-wh-sig">9f2c…</b></span>
+
+{ <i>"event"</i>: "pool_alert",
+  <i>"alert"</i>: {
+    <i>"kind"</i>: "<b id="al-wh-kind"></b>",
+    <i>"severity"</i>: "<b id="al-wh-sev"></b>",
+    <i>"title"</i>: "<b id="al-wh-title"></b>",
+    <i>"metrics"</i>: <b id="al-wh-metrics"></b>,
+    <i>"pool"</i>: { <i>"network"</i>: "base", … } },
+  <i>"pool_url"</i>: "…", <i>"manage_url"</i>: "…" }</code></pre>
+      </div>
+      <p class="al-tally tab" id="al-tally"><span>Sent <b id="al-sent">0</b></span><span>Held by cooldown <b id="al-held">0</b></span></p>
+      <p class="al-out-p">No account needed. Your subscription has a private manage link, where you can send a test alert or unsubscribe. Webhooks are signed with HMAC-SHA256, and a failed send is retried five times.</p>
+      <p class="x-sr" id="al-live" aria-live="polite"></p>
+    </aside>
+  </div>
+  <!-- words the alerts script swaps in -->
+  <dl class="lex" id="al-lex" hidden>
+    <dt>sent</dt><dd>Sent</dd>
+    <dt>held</dt><dd>{n} repeat{s} held</dd>
+    <dt>below</dt><dd>Not sent: below your level</dd>
+    <dt>warning</dt><dd>Warning</dd>
+    <dt>critical</dt><dd>Critical</dd>
+  </dl>
+</section>
+
+<!-- ───────── 7 · check a pool ───────── -->
 <section class="ck" id="check" data-beat="check" data-tone="blue" aria-labelledby="ck-h">
   <span class="x-dots" aria-hidden="true"></span>
   <div class="ck-grid">
@@ -389,6 +485,7 @@
       <a href="#board">Board</a>
       <a href="#one-number">Score</a>
       <a href="#token">Tokens</a>
+      <a href="#alerts">Alerts</a>
       <a href="https://github.com/Mizore66/RexCheck/blob/master/RUNNING.md" data-action="run-it">Run it yourself</a>
     </nav>
     <a class="btn btn-chalk ft-board" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>

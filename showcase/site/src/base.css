@@ -202,7 +202,7 @@ main > section { min-height: 100vh; min-height: 100svh; }
 }
 
 /* ───────── texture: a faint dot matrix on the Signal and ink fields, under every word ───────── */
-.hr, .ck, .ag, .ft { isolation: isolate; }
+.hr, .ck, .al, .ft { isolation: isolate; }
 .x-dots {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image: radial-gradient(circle at 1px 1px, var(--dot, rgba(255, 255, 255, .07)) 0 1px, transparent 1.4px);
