@@ -40,7 +40,6 @@
   <nav class="hd-nav" aria-label="Main">
     <a href="#board">Board</a>
     <a href="#one-number">Score</a>
-    <a href="#agents">Agents</a>
     <a href="#token">Tokens</a>
   </nav>
   <a class="btn btn-cta hd-cta" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
@@ -51,8 +50,7 @@
   <nav class="mn-nav" aria-label="Menu">
     <a href="#board"><span class="mn-n">01</span>Board</a>
     <a href="#one-number"><span class="mn-n">02</span>Score</a>
-    <a href="#agents"><span class="mn-n">03</span>Agents</a>
-    <a href="#token"><span class="mn-n">04</span>Tokens</a>
+    <a href="#token"><span class="mn-n">03</span>Tokens</a>
   </nav>
   <div class="mn-reading" aria-hidden="true">
     <p class="mn-pair"><span class="js-mn-pair">WETH / USDC</span> · <span class="js-mn-net">Ethereum</span></p>
@@ -77,7 +75,7 @@
       <p class="hr-line rv d2">A health score for any liquidity pool, good for 180 seconds. After that, RexCheck stops vouching for it.</p>
       <div class="hr-actions rv d3">
         <a class="btn btn-chalk" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-        <a class="x-link" href="#agents">Connect your agent</a>
+        <a class="x-link" href="#check">Connect your agent</a>
       </div>
     </div>
 
@@ -183,64 +181,6 @@
       <div class="on-bd"><span>DANGER</span><em>0 to 49<span class="on-adv"> · Do not trade</span></em></div>
       <div class="on-bw"><span>WARNING</span><em>50 to 79<span class="on-adv"> · Monitor closely</span></em></div>
       <div class="on-bs"><span>SAFE</span><em>80 to 100<span class="on-adv"> · Trade with caution</span></em></div>
-    </div>
-  </div>
-</section>
-
-<!-- ───────── 4 · agents: your agent asks before it swaps ───────── -->
-<section class="ag" id="agents" data-beat="agents" data-tone="ink" aria-labelledby="ag-h">
-  <span class="x-dots" aria-hidden="true"></span>
-  <div class="ag-grid">
-    <div class="ag-txt">
-      <h2 class="x-h2" id="ag-h"><span class="ln"><span>Your agent asks</span></span> <span class="ln"><span>before it swaps.</span></span></h2>
-      <p class="x-lede rv d2">The same readings, over MCP. A stale pool returns no score, so there is nothing to guess from.</p>
-      <ul class="ag-tools rv d3" aria-label="MCP tools">
-        <li>get_pool_status</li><li>analyze_token</li><li>list_tokens</li><li>ping</li>
-      </ul>
-      <a class="x-link rv d3" href="#check">Connect your agent</a>
-    </div>
-
-    <div class="ag-chat rv d2" role="log" aria-label="Example: a trading agent checks two pools with RexCheck">
-      <div class="ag-chat-head"><b>Trading agent</b><span class="ag-conn">rexcheck · MCP</span><button class="ag-replay" type="button" id="ag-replay">Replay</button></div>
-      <div class="ag-log"><div class="ag-in" id="ag-in">
-        <p class="ag-msg ag-user" data-t="0">Swap 2 ETH into USDC on the WETH/USDC pool.</p>
-        <p class="ag-msg ag-agent" data-t="900"><span class="ag-who">Agent</span>Checking the pool with RexCheck first.</p>
-        <p class="ag-call" data-t="1500"><span class="ag-tick" aria-hidden="true"></span><b>get_pool_status</b>(address: "0x88e6…5640", network: "eth")</p>
-        <pre class="ag-json" data-t="2300" data-card="a" aria-label="Reply: fresh, SAFE, health score 88, trade with caution"><span>{</span>
-<span class="x">  <i>"freshness"</i>: <em class="ok">"fresh"</em>,</span>
-<span class="x">  <i>"expires_at"</i>: <b>"2026-12-21T12:03:00Z"</b>,</span>
-<span>  <i>"status"</i>: <em class="ok">"SAFE"</em>,</span>
-<span>  <i>"health_score"</i>: <em class="ok">88</em><s class="c">,</s></span>
-<span class="x">  <i>"recommendation"</i>: <b>"TRADE_WITH_CAUTION"</b>,</span>
-<span class="x">  <i>"flags"</i>: []</span>
-<span>}</span></pre>
-        <p class="ag-msg ag-agent" data-t="3900" data-decide="a"><span class="ag-who">Agent</span>Fresh reading: 88, SAFE, trade with caution. Swapping 2 ETH.</p>
-        <p class="ag-msg ag-user" data-t="5900">Now put 5,000 USDC into FROG on Base.</p>
-        <p class="ag-call" data-t="6800"><span class="ag-tick" aria-hidden="true"></span><b>get_pool_status</b>(address: "0x4f2a…c19e", network: "base")</p>
-        <pre class="ag-json ag-json-stale" data-t="7600" data-card="b" aria-label="Reply: stale, status unknown, health score null, recommendation null; the last valid observation, SAFE, is kept only as history"><span>{</span>
-<span class="x">  <i>"freshness"</i>: <em class="st">"stale"</em>,</span>
-<span class="x">  <i>"status"</i>: <em class="st">"UNKNOWN"</em>,</span>
-<span>  <i>"health_score"</i>: <em class="nil">null</em>,<s class="ell"> …</s></span>
-<span class="x">  <i>"recommendation"</i>: <em class="nil">null</em>,</span>
-<span class="x">  <i>"historical"</i>: { <i>"status"</i>: <b>"SAFE"</b>, … }</span>
-<span>}</span></pre>
-        <p class="ag-msg ag-agent ag-decline" data-t="9300" data-decide="b"><span class="ag-who">Agent</span>That reading is stale: no score, no advice. The old one is history, not a verdict. <em>I won’t trade</em> until RexCheck has a fresh one.</p>
-      </div></div>
-    </div>
-
-    <div class="ag-cards rv d3" aria-label="What the agent did">
-      <article class="ag-card" data-card="a" data-state="idle">
-        <p class="ag-card-pool"><b>WETH / USDC</b> · Ethereum</p>
-        <p class="ag-card-num tab">88</p>
-        <p class="ag-card-v"><span class="chip chip-sm" data-band="SAFE">SAFE</span><span class="ag-card-f">fresh · 180 s</span></p>
-        <p class="ag-card-do ag-do-yes"><i aria-hidden="true"></i>Swapped 2 ETH</p>
-      </article>
-      <article class="ag-card ag-card-stale" data-card="b" data-state="idle">
-        <p class="ag-card-pool"><b>FROG / WETH</b> · Base</p>
-        <p class="ag-card-num tab"><span class="ag-hatch" aria-hidden="true"></span></p>
-        <p class="ag-card-v"><span class="chip chip-sm" data-band="STALE">STALE</span><span class="ag-card-f">expired 41 s ago</span></p>
-        <p class="ag-card-do ag-do-no"><i aria-hidden="true"></i>Declined. No current reading</p>
-      </article>
     </div>
   </div>
 </section>
@@ -448,7 +388,6 @@
     <nav class="ft-nav" aria-label="Footer">
       <a href="#board">Board</a>
       <a href="#one-number">Score</a>
-      <a href="#agents">Agents</a>
       <a href="#token">Tokens</a>
       <a href="https://github.com/Mizore66/RexCheck/blob/master/RUNNING.md" data-action="run-it">Run it yourself</a>
     </nav>

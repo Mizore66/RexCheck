@@ -1,5 +1,5 @@
 /* Beat 5 · token (tk-). Modelled on TokenAssessment: only fresh pools enter min, avg, max. */
-.tk {
+.tk { border-top: 1px solid var(--line);
   height: 100vh; height: 100svh; min-height: 660px; max-height: 1100px;
   padding: calc(var(--header) + 36px) var(--pad) 36px; display: grid;
 }

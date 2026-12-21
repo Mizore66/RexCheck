@@ -23,7 +23,6 @@ Add `?noloader` to skip the loader. When the site runs on localhost, it also sho
 | Hero | One reading draining over its 180-second shelf life, going stale, then replaced |
 | Board | Eight networks as a hairline dial; each mark is a pool that flares on a new reading and cools to stale |
 | One number, one word | Drag the score from 0 to 100 to see the band, the advice and the flags behind it |
-| Agents | An agent calls `get_pool_status` over MCP and declines to trade on a stale reading |
 | Token | `analyze_token`-shaped results: coverage, eligible vs. excluded pools, min/avg/max of current readings |
 | Check a pool | A simulated lookup ending in a live countdown, plus a copyable MCP config |
 

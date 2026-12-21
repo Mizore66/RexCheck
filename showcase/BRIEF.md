@@ -18,9 +18,8 @@ Product facts, selling points and the accuracy caveat are in [DIRECTIONS.md](DIR
 1. `hero` Every reading expires: one giant score draining over its shelf life, then going stale and being replaced.
 2. `board` Eight networks, one board: every pool a mark on a hairline instrument dial, flaring on a new reading and cooling to stale.
 3. `one-number` One number, one word: drag the score from 0 to 100 and watch the verdict, the advice and the flags behind it.
-4. `agents` Your agent asks before it swaps: an MCP call returns a verdict; a stale pool returns no score and the agent declines.
-5. `token` Every pool for a token: search a symbol and see coverage across pools and networks, current readings only.
-6. `check` Check a pool: paste an address, pick a network, get a reading with its countdown; or copy the MCP config.
+4. `token` Every pool for a token: search a symbol and see coverage across pools and networks, current readings only.
+5. `check` Check a pool: paste an address, pick a network, get a reading with its countdown; or copy the MCP config.
 
 Footer: a giant RexCheck wordmark whose fill drains like the shelf-life bar.
 
@@ -29,7 +28,7 @@ Footer: a giant RexCheck wordmark whose fill drains like the shelf-life bar.
 - Primary action `check-pool`: the header button and the hero button scroll to the `check` beat. The check runs a simulated lookup and ends in a reading marked `data-state="success"`, with a quiet note that this is a showcase and the lookup is simulated.
 - Secondary `connect-agent`: copy the MCP server config for Claude Desktop / Cursor.
 - Tertiary `open-board`: "Open the live board" links to the Rails dashboard at `http://localhost:3000`.
-- Objection "a score is just a guess" → `one-number` shows the reasons. "It'll be out of date" → `hero` and `board`. "My agent will trade on bad data" → `agents`.
+- Objection "a score is just a guess" → `one-number` shows the reasons. "It'll be out of date" → `hero` and `board`. "My agent will trade on bad data" → the MCP config in `check`, which returns no score for a stale pool.
 
 ## Stack
 
