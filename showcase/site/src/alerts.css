@@ -1,0 +1,145 @@
+/* Beat 6 · alerts (al-). A pool replayed reading by reading through RexCheck's alert rules, as flat sheets on ink. */
+.al {
+  height: 100vh; height: 100svh; min-height: 660px; max-height: 1100px;
+  padding: calc(var(--header) + 36px) var(--pad) 36px; display: grid;
+}
+.al-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5.2fr) minmax(0, 3.4fr); column-gap: 32px; min-height: 0; }
+
+/* severity marks: saffron looks now, vermilion looks like a rug */
+[data-sev="warning"] { --sev: var(--saffron); }
+[data-sev="critical"] { --sev: var(--verm); }
+i[data-sev] { display: inline-block; width: 9px; height: 9px; background: var(--sev); flex: none; }
+
+/* the rules */
+.al-txt { display: flex; flex-direction: column; min-height: 0; }
+.al-txt .x-h2 { font-size: clamp(30px, 2.75vw, 42px); }
+.al-txt .x-lede { margin-top: 16px; max-width: 34ch; font-size: 16px; }
+.al-rules { margin-top: 24px; border-top: 1px solid var(--line-ink); }
+.al-rules li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 2px; padding: 10px 0 10px 12px;
+  border-bottom: 1px solid var(--line-ink); position: relative; transition: background-color .6s ease;
+}
+.al-rules li::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; background: var(--line-ink); transition: background-color .3s; }
+.al-rules li[data-hit="warning"]::before { background: var(--saffron); }
+.al-rules li[data-hit="critical"]::before { background: var(--verm); }
+.al-rules li.ping { animation: al-ping 1.4s ease; }
+@keyframes al-ping { 0%, 30% { background: rgba(236, 238, 246, .07); } }
+.al-rn { font-size: 15px; font-weight: 650; color: #fff; }
+.al-rw { grid-column: 1; font-size: 13px; color: var(--on-ink); }
+.al-rt { grid-column: 2; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.al-rt i:not(:first-child) { margin-left: 6px; }
+.al-key { display: flex; gap: 18px; margin-top: 14px; font-size: 12.5px; color: var(--on-ink); }
+.al-key span { display: inline-flex; align-items: center; gap: 7px; }
+.al-cool { margin-top: auto; padding-top: 16px; font-size: 13.5px; color: var(--on-ink); max-width: 38ch; }
+
+/* the pool */
+.al-pool { display: flex; flex-direction: column; min-height: 0; background: var(--ink-2); border: 1px solid var(--line-ink); border-radius: var(--radius); overflow: hidden; }
+.al-pool-head { flex: none; display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 8px 0 18px; border-bottom: 1px solid var(--line-ink); }
+.al-pool-head h3 { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 400; color: var(--on-ink); }
+.al-pool-head h3 b { font-weight: 650; color: #fff; }
+.al-dot { width: 3px; height: 3px; background: currentColor; }
+.al-clock { margin-left: auto; font-family: var(--font-mono); font-size: 12.5px; color: var(--on-ink); }
+.al-replay { height: 34px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--on-ink); border-radius: var(--radius); transition: color .2s, background-color .2s; }
+.al-replay:hover { color: #fff; background: rgba(236, 238, 246, .08); }
+
+.al-chart { flex: none; position: relative; height: 168px; margin: 14px 18px 0; }
+.al-chart svg { position: absolute; inset: 0 0 26px; width: 100%; height: calc(100% - 26px); overflow: visible; }
+.al-liq { fill: none; stroke: var(--chalk); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.al-price { fill: none; stroke: var(--haze); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.al-peak { stroke: rgba(236, 238, 246, .3); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.al-mark { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.al-mark.warning { stroke: var(--saffron); }
+.al-mark.critical { stroke: var(--verm); }
+.al-mark.quiet { opacity: .3; }
+.al-peak-t { position: absolute; right: 0; transform: translateY(-120%); font-family: var(--font-mono); font-size: 11px; color: var(--on-ink); transition: top .5s var(--ease); }
+.al-legend { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 18px; font-size: 12px; color: var(--on-ink); }
+.al-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.al-legend span::before { content: ""; width: 14px; height: 0; border-top: 2px solid var(--chalk); }
+.al-legend .al-lg-price::before { border-top: 2px dashed var(--haze); }
+.al-legend .al-lg-score { margin-left: auto; }
+.al-legend .al-lg-score::before { display: none; }
+.al-legend b { font-weight: 600; color: #fff; }
+/* one segment per reading, in its band's colour */
+.al-bands { position: absolute; left: 0; right: 0; bottom: 20px; height: 3px; display: grid; grid-template-columns: repeat(var(--n, 21), 1fr); gap: 1px; }
+.al-bands i { background: var(--c); }
+
+.al-feed { flex: 1; min-height: 0; overflow: hidden; margin-top: 14px; border-top: 1px solid var(--line-ink);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent); mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
+.al-item { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; column-gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--line-ink); }
+.al-item.new { animation: al-in .6s var(--ease) both; }
+@keyframes al-in { from { opacity: 0; transform: translateY(-8px); background: rgba(236, 238, 246, .06); } }
+.al-sev { width: 9px; height: 9px; margin-top: 5px; background: var(--sev); }
+.al-title { display: flex; align-items: baseline; gap: 10px; font-size: 14.5px; }
+.al-title b { font-weight: 650; color: #fff; }
+.al-sevw { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--sev); }
+.al-detail { margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--on-ink); }
+.al-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: var(--on-ink); white-space: nowrap; }
+.al-meta time { font-family: var(--font-mono); }
+.al-meta em { font-style: normal; }
+.al-item[data-sent="0"] { opacity: .5; }
+.al-item[data-sent="0"] .al-sev { background: var(--hatch-ink); outline: 1px solid var(--haze); outline-offset: -1px; }
+.al-foot { flex: none; padding: 10px 18px 12px; font-size: 12px; color: var(--on-ink); border-top: 1px solid var(--line-ink); }
+
+/* your subscription */
+.al-out { display: flex; flex-direction: column; min-height: 0; }
+.al-out-h { font-size: 15px; font-weight: 650; }
+.al-ctl { display: grid; gap: 8px; margin-top: 14px; }
+.al-ctl-l { font-size: 12.5px; color: var(--on-ink); }
+.al-seg + .al-ctl-l { margin-top: 6px; }
+.al-seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line-ink); border-radius: var(--radius); padding: 3px; gap: 3px; }
+.al-seg button { height: 34px; font-size: 13px; font-weight: 600; color: var(--on-ink); border-radius: var(--radius); transition: background-color .2s, color .2s; white-space: nowrap; }
+.al-seg button:hover { color: #fff; }
+.al-seg button[aria-pressed="true"] { background: var(--chalk); color: var(--ink); }
+
+.al-msg { margin-top: 18px; position: relative; }
+.al-msg-wait { display: none; font-size: 13.5px; color: var(--on-ink); padding: 16px; border: 1px dashed var(--line-ink); border-radius: var(--radius); }
+.al-msg[data-empty="1"] .al-msg-wait { display: block; }
+.al-msg[data-empty="1"] .al-tg, .al-msg[data-empty="1"] .al-wh { display: none; }
+.al-msg[data-ch="telegram"] .al-wh, .al-msg[data-ch="webhook"] .al-tg { display: none; }
+.al-tg { background: var(--chalk); color: var(--ink); border-radius: var(--radius); padding: 12px 14px 12px; }
+.al-tg-who { font-size: 12px; font-weight: 650; color: var(--signal); }
+.al-tg-b { margin-top: 4px; font-size: 13.5px; line-height: 1.45; }
+.al-tg-icon { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--saffron); vertical-align: baseline; }
+.al-msg[data-sev="critical"] .al-tg-icon { background: var(--verm); }
+.al-tg-title { font-weight: 700; }
+.al-tg-detail, .al-tg-url { display: block; }
+.al-tg-url { color: var(--signal); font-size: 12.5px; word-break: break-all; margin-top: 2px; }
+.al-wh { font-size: 11px; line-height: 1.42; padding: 10px 12px; background: var(--ink-3); border: 1px solid var(--line-ink); border-radius: var(--radius); color: var(--on-ink); white-space: pre-wrap; word-break: break-word; overflow: hidden; }
+.al-wh i { font-style: normal; color: var(--on-ink); }
+.al-wh b { font-weight: 400; color: var(--chalk); }
+.al-wh-h { color: var(--haze-lo); }
+.al-msg.arrive .al-tg, .al-msg.arrive .al-wh { animation: al-in .6s var(--ease) both; }
+.al-tally { display: flex; gap: 20px; margin-top: 14px; font-size: 13px; color: var(--on-ink); }
+.al-tally b { font-weight: 650; color: #fff; }
+.al-out-p { margin-top: auto; padding-top: 14px; font-size: 13px; color: var(--on-ink); line-height: 1.5; }
+
+@media (min-width: 721px) and (max-height: 760px) {
+  .al { padding-top: calc(var(--header) + 26px); padding-bottom: 26px; }
+  .al-rules li { padding-top: 8px; padding-bottom: 8px; }
+  .al-chart { height: 150px; }
+}
+@media (min-width: 721px) and (max-width: 1180px) {
+  .al { height: auto; max-height: none; min-height: 100svh; }
+  .al-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); row-gap: 28px; }
+  .al-txt { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .al-txt .x-h2, .al-txt .x-lede { grid-column: 1; }
+  .al-rules { grid-column: 2; grid-row: 1 / 4; margin-top: 0; }
+  .al-key, .al-cool { grid-column: 1; }
+  .al-pool { height: 560px; }
+}
+@media (max-width: 720px) {
+  .al { height: auto; max-height: none; min-height: 0; padding: calc(var(--header) + 26px) var(--pad) 40px; }
+  .al-grid { grid-template-columns: minmax(0, 1fr); row-gap: 28px; }
+  .al-txt .x-lede { margin-top: 12px; font-size: 15.5px; }
+  .al-rules { margin-top: 20px; }
+  .al-rw { font-size: 12.5px; }
+  .al-cool { margin-top: 0; }
+  .al-pool { height: 540px; }
+  .al-pool-head { padding-left: 14px; }
+  .al-replay { height: 44px; }
+  .al-chart { margin: 12px 14px 0; height: 150px; }
+  .al-legend { gap: 12px; font-size: 11.5px; }
+  .al-item { padding: 10px 14px; }
+  .al-meta { grid-column: 2; flex-direction: row; gap: 8px; margin-top: 4px; }
+  .al-seg button { height: 44px; }
+}

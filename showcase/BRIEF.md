@@ -19,7 +19,8 @@ Product facts, selling points and the accuracy caveat are in [DIRECTIONS.md](DIR
 2. `board` Eight networks, one board: every pool a mark on a hairline instrument dial, flaring on a new reading and cooling to stale.
 3. `one-number` One number, one word: drag the score from 0 to 100 and watch the verdict, the advice and the flags behind it.
 4. `token` Every pool for a token: search a symbol and see coverage across pools and networks, current readings only.
-5. `check` Check a pool: paste an address, pick a network, get a reading with its countdown; or copy the MCP config.
+5. `alerts` Hear it when a pool turns: a pool replayed through RexCheck's alert rules; pick Telegram or webhook and a minimum severity, and see what is sent and what the cooldown holds.
+6. `check` Check a pool: paste an address, pick a network, get a reading with its countdown; or copy the MCP config.
 
 Footer: a giant RexCheck wordmark whose fill drains like the shelf-life bar.
 
