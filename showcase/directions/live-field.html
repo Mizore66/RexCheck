@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RexCheck · Live Field (motion study C)</title>
+<meta name="description" content="RexCheck scores DeFi liquidity pools across eight networks. Every reading expires after 180 seconds.">
+<meta name="theme-color" content="#060A2E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --night: #060A2E;
+  --night-2: #0B1146;
+  --night-3: #121A5C;
+  --signal: #3340FF;
+  --signal-ink: #8C93FF;
+  --ink: #EEF0FF;
+  --ink-2: #B4B9E6;
+  --ink-3: #8F95C8;
+  --line: rgb(180 185 230 / 0.16);
+  --line-2: rgb(180 185 230 / 0.28);
+  --jade: #3FE0A9;
+  --saffron: #FFCB45;
+  --vermilion: #FF7A61;
+  --haze: #A9AED6;
+  --hatch: repeating-linear-gradient(135deg, rgb(169 174 214 / 0.42) 0 2px, transparent 2px 6px);
+  --sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --gutter: clamp(16px, 4.2vw, 64px);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--night); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+body { margin: 0; overflow-x: hidden; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--signal-ink); outline-offset: 3px; border-radius: 6px; }
+::selection { background: var(--signal); color: #fff; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -80px; z-index: 50; padding: 10px 14px; background: var(--signal); color: #fff; border-radius: 8px; text-decoration: none; font-weight: 600; }
+.skip:focus-visible { top: 10px; }
+
+/* ── Header ── */
+.top { position: fixed; inset: 0 0 auto 0; z-index: 30; height: 58px; display: flex; align-items: center; gap: 28px; padding: 0 var(--gutter); background: linear-gradient(rgb(6 10 46 / 0.86), rgb(6 10 46 / 0.55)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); transition: opacity .6s var(--ease); }
+.mark { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 800; font-stretch: 118%; font-size: 17px; letter-spacing: -0.01em; }
+.mark svg { width: 24px; height: 24px; }
+.nav { display: flex; gap: 26px; margin-left: auto; }
+.nav a { font-size: 14px; color: var(--ink-2); text-decoration: none; padding: 6px 0; transition: color .2s; }
+.nav a:hover { color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--signal); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background .2s, box-shadow .3s; white-space: nowrap; }
+.btn:hover { background: #4652FF; box-shadow: 0 0 0 6px rgb(51 64 255 / 0.18); }
+.btn--ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); }
+.btn--ghost:hover { background: rgb(51 64 255 / 0.14); box-shadow: inset 0 0 0 1px var(--signal-ink); }
+.btn__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 10px var(--jade); }
+.menu-btn { display: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); cursor: pointer; }
+.menu-btn span { display: block; width: 14px; height: 1.5px; margin: 3px auto; background: var(--ink); transition: transform .3s var(--ease); }
+.menu-btn[aria-expanded="true"] span:first-child { transform: translateY(2.25px) rotate(45deg); }
+.menu-btn[aria-expanded="true"] span:last-child { transform: translateY(-2.25px) rotate(-45deg); }
+.sheet { position: fixed; z-index: 29; inset: 58px 0 auto 0; padding: 8px var(--gutter) 20px; background: rgb(6 10 46 / 0.96); border-bottom: 1px solid var(--line); display: none; }
+.sheet a { display: block; padding: 14px 0; font-size: 22px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--line); }
+.sheet.is-open { display: block; animation: fade .3s var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+
+/* ── Hero ── */
+.hero { position: relative; height: 100vh; height: 100svh; min-height: 640px; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(ellipse 46% 52% at 64% 56%, rgb(51 64 255 / 0.20), transparent 70%),
+    radial-gradient(ellipse 80% 70% at 30% 110%, rgb(31 43 219 / 0.16), transparent 70%),
+    var(--night); }
+.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .07; pointer-events: none; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+.poster { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: none; }
+.hero.is-lens .field { cursor: none; }
+.copy { position: absolute; z-index: 2; left: var(--gutter); top: 50%; transform: translateY(-46%); max-width: 560px; }
+h1 { margin: 0; font-weight: 700; font-stretch: 100%; font-size: clamp(40px, 4.25vw, 60px); line-height: 1.02; letter-spacing: -0.028em; }
+h1 .ln { display: block; overflow: hidden; padding-bottom: 0.06em; margin-bottom: -0.06em; }
+h1 .ln > span { display: block; transition: transform 1s var(--ease); }
+h1 .now { color: var(--signal-ink); }
+.lede { margin: 20px 0 0; font-size: 17px; color: var(--ink-2); max-width: 30ch; }
+.actions { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+.stats { margin: 30px 0 0; padding: 0; list-style: none; display: flex; gap: 18px; font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); }
+.stats li { display: inline-flex; align-items: center; gap: 7px; }
+.stats b { color: var(--ink); font-weight: 500; }
+.stats i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.stats .i-all { background: var(--signal-ink); }
+.stats .i-cur { background: var(--jade); box-shadow: 0 0 8px var(--jade); }
+.stats .i-stale { border: 1.2px solid var(--haze); background: linear-gradient(135deg, transparent 44%, var(--haze) 44% 56%, transparent 56%); }
+.note { position: absolute; z-index: 2; left: var(--gutter); bottom: 18px; margin: 0; font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.loadcount { position: absolute; z-index: 3; left: 50%; bottom: 9vh; transform: translateX(-50%); font-family: var(--mono); font-size: 13px; color: var(--ink-2); letter-spacing: .02em; opacity: 0; pointer-events: none; transition: opacity .5s; white-space: nowrap; }
+
+/* loader states */
+.is-loading .top { opacity: 0; }
+.is-loading h1 .ln > span { transform: translateY(108%); }
+.is-loading .lede, .is-loading .actions, .is-loading .stats, .is-loading .card, .is-loading .note { opacity: 0; }
+.lede, .actions, .stats, .card, .note { transition: opacity .9s var(--ease) .25s; }
+.is-loading .loadcount { opacity: 1; }
+h1 .ln:nth-child(2) > span { transition-delay: .08s; }
+h1 .ln:nth-child(3) > span { transition-delay: .16s; }
+
+/* ── Reading (card + peek share it) ── */
+.rd { --tone: var(--jade); position: absolute; z-index: 3; background: rgb(9 14 58 / 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line-2); border-radius: 16px; color: var(--ink); }
+.rd[data-tone="warning"] { --tone: var(--saffron); }
+.rd[data-tone="danger"] { --tone: var(--vermilion); }
+.rd[data-state="stale"] { --tone: var(--haze); }
+.rd__top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rd__pair { font-weight: 600; font-size: 15px; letter-spacing: -0.005em; }
+.rd__net { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+.rd__main { display: flex; align-items: center; gap: 14px; height: 72px; }
+.rd__score { font-weight: 800; font-stretch: 112%; font-size: 64px; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--tone); }
+.rd__verdict { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .08em; padding: 5px 10px 5px 9px; border-radius: 999px; color: var(--tone); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 55%, transparent); }
+.rd__verdict::before { content: ""; width: 7px; height: 7px; background: var(--tone); border-radius: 50%; }
+.rd[data-tone="warning"] .rd__verdict::before { border-radius: 0; transform: rotate(45deg) scale(.85); }
+.rd[data-tone="danger"] .rd__verdict::before { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.rd__stale { display: none; align-items: center; height: 52px; flex: 1; border-radius: 10px; background: var(--hatch); box-shadow: inset 0 0 0 1px rgb(169 174 214 / 0.5); padding-left: 10px; }
+.rd__stale span { background: var(--night); color: var(--haze); font-family: var(--mono); font-weight: 500; font-size: 13px; letter-spacing: .12em; padding: 4px 9px; border-radius: 6px; }
+.rd[data-state="stale"] .rd__score, .rd[data-state="stale"] .rd__verdict { display: none; }
+.rd[data-state="stale"] .rd__stale { display: flex; }
+.rd__advice { margin: 2px 0 0; font-size: 15px; font-weight: 500; }
+.rd[data-state="stale"] .rd__advice { color: var(--ink-2); font-weight: 400; }
+.rd__flags { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--ink-2); display: grid; gap: 4px; min-height: 42px; align-content: start; }
+.rd__flags li { display: flex; gap: 8px; align-items: baseline; }
+.rd__flags li::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--tone); transform: translateY(-2px); }
+.rd__flags li.none { color: var(--ink-3); }
+.rd__flags li.none::before { background: transparent; box-shadow: inset 0 0 0 1px var(--ink-3); }
+.rd__clock { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 12px; font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
+.rd__count { white-space: nowrap; }
+.rd__bar { flex: 1; height: 3px; border-radius: 3px; background: rgb(180 185 230 / 0.16); overflow: hidden; }
+.rd__bar i { display: block; height: 100%; background: var(--tone); transform-origin: 0 50%; }
+.rd[data-state="stale"] .rd__bar { background: var(--hatch); }
+.rd[data-state="stale"] .rd__bar i { opacity: 0; }
+.rd.is-new .rd__main, .rd.is-new .rd__advice, .rd.is-new .rd__flags { animation: arrive .7s var(--ease); }
+@keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
+.card { width: 304px; right: var(--gutter); bottom: 48px; padding: 16px 18px 14px; }
+.card__label { display: flex; align-items: center; gap: 7px; margin: -2px 0 10px; font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.card__label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 8px var(--jade); animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.peek { width: 228px; padding: 12px 14px 11px; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .18s; will-change: transform; border-radius: 13px; }
+.peek.is-on { opacity: 1; }
+.peek .rd__main { height: 46px; gap: 10px; }
+.peek .rd__score { font-size: 38px; }
+.peek .rd__stale { height: 34px; }
+.peek .rd__pair { font-size: 13.5px; }
+.peek .rd__advice { font-size: 13px; }
+.peek .rd__flags { font-size: 12px; min-height: 0; margin-top: 6px; }
+.peek .rd__clock { margin-top: 8px; padding-top: 8px; font-size: 11px; }
+
+/* ── Beat: your agent asks ── */
+.beat { position: relative; min-height: 100vh; min-height: 100svh; display: grid; align-items: center; padding: 86px var(--gutter) 40px; background: linear-gradient(var(--night), #070C36 40%, var(--night)); border-top: 1px solid var(--line); }
+.beat__grid { width: 100%; max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 290px) minmax(0, 1fr) minmax(0, 400px); gap: 40px; align-items: center; }
+.beat h2 { margin: 0; font-size: clamp(30px, 2.8vw, 40px); line-height: 1.06; letter-spacing: -0.024em; font-weight: 700; }
+.beat__txt p { margin: 16px 0 0; color: var(--ink-2); font-size: 16px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
+.tools li { font-family: var(--mono); font-size: 12px; color: var(--ink-2); padding: 4px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.beat__txt .btn { margin-top: 26px; }
+.chat { height: min(560px, calc(100svh - 150px)); min-height: 440px; display: flex; flex-direction: column; border-radius: 18px; background: rgb(11 17 70 / 0.55); box-shadow: inset 0 0 0 1px var(--line-2); overflow: hidden; }
+.chat__head { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.chat__head b { font-weight: 600; }
+.chat__head small { font-family: var(--mono); font-size: 11px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; }
+.chat__head small::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--jade); }
+.replay { margin-left: auto; height: 30px; padding: 0 12px; border-radius: 999px; border: 0; background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.replay:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--signal-ink); }
+.log { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 16px 16px;
+  -webkit-mask-image: linear-gradient(transparent, #000 56px); mask-image: linear-gradient(transparent, #000 56px); }
+.log__in { display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 92%; font-size: 14px; line-height: 1.45; animation: msgIn .5s var(--ease) both; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(6px); } }
+.msg--user { align-self: flex-end; background: rgb(51 64 255 / 0.26); box-shadow: inset 0 0 0 1px rgb(140 147 255 / 0.3); padding: 8px 12px; border-radius: 14px 14px 4px 14px; }
+.msg--agent { align-self: flex-start; color: var(--ink); }
+.msg--agent .who { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); margin-bottom: 2px; }
+.call { align-self: flex-start; display: block; font-family: var(--mono); font-size: 12px; color: var(--ink-2); padding: 6px 10px; border-radius: 8px; background: rgb(6 10 46 / 0.6); box-shadow: inset 0 0 0 1px var(--line); animation: msgIn .4s var(--ease) both; }
+.call b { color: var(--signal-ink); font-weight: 500; }
+.call .spin { display: inline-block; margin-right: 8px; vertical-align: -1px; }
+.call .spin { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink-3); border-top-color: transparent; animation: spin .8s linear infinite; }
+.call.done .spin { animation: none; border: 0; width: auto; height: auto; vertical-align: 0; }
+.call.done .spin::after { content: "✓"; color: var(--jade); font-size: 11px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.json { align-self: stretch; margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.55; padding: 10px 12px; border-radius: 10px; background: rgb(4 7 34 / 0.75); box-shadow: inset 0 0 0 1px var(--line); white-space: pre; overflow: hidden; animation: msgIn .4s var(--ease) both; position: relative; }
+.json.stale { padding-left: 20px; }
+.json.stale::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--hatch); border-radius: 10px 0 0 10px; }
+.json .k { color: var(--ink-3); }
+.json .s { color: var(--ink); }
+.json .ok { color: var(--jade); }
+.json .nil { color: var(--haze); font-style: italic; }
+.json .stl { color: var(--haze); }
+.json .l { display: block; animation: fade .2s both; }
+.decline { color: var(--ink); }
+.decline em { font-style: normal; color: var(--vermilion); }
+.mini { position: relative; aspect-ratio: 4 / 3; width: 100%; }
+.mini canvas, .mini svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mini svg { display: none; }
+.mini__cap { margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); min-height: 18px; }
+.mini__cap b { color: var(--ink); font-weight: 500; }
+.legend { display: flex; gap: 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.legend .lf { background: var(--jade); box-shadow: 0 0 8px var(--jade); }
+.legend .ls { border: 1.2px solid var(--haze); background: linear-gradient(135deg, transparent 42%, var(--haze) 42% 58%, transparent 58%); }
+
+/* ── Poster mode (no canvas, or reduced motion) ── */
+.is-poster .field, .is-poster .mini canvas { display: none; }
+.is-poster .poster, .is-poster .mini svg { display: block; }
+.is-poster .loadcount { display: none; }
+
+/* ── Tall screens: phone and portrait tablet ── */
+.pc-tall { display: none; }
+@media (max-width: 759px), (max-width: 1100px) and (orientation: portrait) {
+  .nav { display: none; }
+  .top { gap: 10px; }
+  .top .btn { margin-left: auto; height: 36px; padding: 0 14px; font-size: 13px; }
+  .menu-btn { display: block; }
+  .pc-wide { display: none; }
+  .pc-tall { display: inline; }
+  .copy { top: 82px; transform: none; right: var(--gutter); max-width: none; }
+  h1 { font-size: clamp(36px, 10vw, 52px); }
+  .lede { font-size: 15px; margin-top: 12px; }
+  .actions { display: none; }
+  .stats { margin-top: 14px; gap: 14px; font-size: 11.5px; }
+  .stats .s-all { display: none; }
+  .card { left: 12px; right: 12px; width: auto; bottom: 40px; padding: 14px 16px 12px; }
+  .card .rd__main { height: 60px; }
+  .card .rd__score { font-size: 52px; }
+  .card .rd__flags { min-height: 0; }
+  .note { bottom: 14px; font-size: 10.5px; }
+  .peek { display: none; }
+  .beat { padding: 84px var(--gutter) 48px; }
+  .beat__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .beat__txt .btn { display: none; }
+  .tools { margin-top: 16px; }
+  .beat__fieldwrap { order: 2; }
+  .mini { aspect-ratio: 16 / 9; }
+  .chat { order: 3; height: 470px; min-height: 0; }
+  .msg { font-size: 13.5px; }
+  .json { font-size: 11px; }
+}
+@media (max-width: 759px), (max-width: 1100px) and (orientation: portrait) {
+  @media (min-width: 600px) { .card { left: auto; width: 360px; } .mini { aspect-ratio: 2 / 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body class="is-loading">
+<a class="skip" href="#agents">Skip to the agent example</a>
+
+<header class="top">
+  <a class="mark" href="#product" aria-label="RexCheck home">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10.5" ry="4.6" transform="rotate(-14 12 12)" fill="none" stroke="#8C93FF" stroke-width="1.4"/><circle cx="12" cy="12" r="3.2" fill="#3FE0A9"/></svg>
+    RexCheck
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#product">Product</a>
+    <a href="#agents">Agents</a>
+  </nav>
+  <button class="btn js-check" type="button">Check a pool</button>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Menu"><span></span><span></span></button>
+</header>
+<nav class="sheet" id="sheet" aria-label="Mobile">
+  <a href="#product">Product</a>
+  <a href="#agents">Agents</a>
+</nav>
+
+<main>
+<section class="hero" id="product" aria-labelledby="h1">
+  <canvas class="field" id="field" aria-hidden="true"></canvas>
+  <svg class="poster" id="poster" aria-hidden="true"></svg>
+  <div class="loadcount num" id="loadcount" aria-hidden="true">0 pools</div>
+
+  <div class="copy" id="copy">
+    <h1 id="h1"><span class="ln"><span>Know which pools</span></span><span class="ln"><span>are safe.</span></span><span class="ln"><span class="now">Right now.</span></span></h1>
+    <p class="lede">Eight networks, scored live. <span class="pc-wide">Every reading expires, so you never trade on an old one.</span><span class="pc-tall">Every reading expires.</span></p>
+    <div class="actions">
+      <button class="btn js-check" type="button">Check a pool</button>
+      <a class="btn btn--ghost" href="#agents">Connect your agent</a>
+    </div>
+    <ul class="stats num" aria-label="Live board">
+      <li class="s-all"><i class="i-all"></i><b id="st-all">2,418</b> pools</li>
+      <li><i class="i-cur"></i><b id="st-cur">1,906</b> current</li>
+      <li><i class="i-stale"></i><b id="st-stale">512</b> stale</li>
+    </ul>
+  </div>
+
+  <div class="rd card" id="card" data-state="fresh" data-tone="safe">
+    <p class="card__label">Live reading</p>
+    <div class="rd__top"><span class="rd__pair">WETH / USDC</span><span class="rd__net">Ethereum</span></div>
+    <div class="rd__main"><span class="rd__score">88</span><span class="rd__verdict">SAFE</span><span class="rd__stale"><span>STALE</span></span></div>
+    <p class="rd__advice">Trade with caution</p>
+    <ul class="rd__flags"><li class="none">No flags</li></ul>
+    <div class="rd__clock"><span class="rd__count num">Expires in 180 s</span><span class="rd__bar"><i></i></span></div>
+  </div>
+
+  <div class="rd peek" id="peek" aria-hidden="true" data-state="fresh" data-tone="safe">
+    <div class="rd__top"><span class="rd__pair"></span><span class="rd__net"></span></div>
+    <div class="rd__main"><span class="rd__score"></span><span class="rd__verdict"></span><span class="rd__stale"><span>STALE</span></span></div>
+    <p class="rd__advice"></p>
+    <ul class="rd__flags"></ul>
+    <div class="rd__clock"><span class="rd__count num"></span><span class="rd__bar"><i></i></span></div>
+  </div>
+
+  <p class="note">Shelf life sped up for this study: 180 s in the product</p>
+  <p class="sr" aria-live="polite" id="live"></p>
+</section>
+
+<section class="beat" id="agents" aria-labelledby="h2">
+  <div class="beat__grid">
+    <div class="beat__txt">
+      <h2 id="h2">Your agent asks before it swaps.</h2>
+      <p>The same readings, over MCP. A stale pool returns no score, so there is nothing to guess from.</p>
+      <ul class="tools" aria-label="MCP tools"><li>pool_status</li><li>token_analysis</li><li>list_tokens</li></ul>
+      <button class="btn btn--ghost js-copy" type="button">Connect your agent</button>
+    </div>
+
+    <div class="chat" role="log" aria-label="Agent conversation example">
+      <div class="chat__head"><b>Trading agent</b><small>RexCheck MCP</small><button class="replay" type="button" id="replay">Replay</button></div>
+      <div class="log" id="log"><div class="log__in" id="logIn"></div></div>
+    </div>
+
+    <div class="beat__fieldwrap">
+      <div class="mini"><canvas id="mini" aria-hidden="true"></canvas><svg id="miniPoster" aria-hidden="true"></svg></div>
+      <div class="mini__cap"><span id="miniCap">Waiting for a call</span><span class="legend"><span><i class="lf"></i>fresh</span><span><i class="ls"></i>stale</span></span></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+(() => {
+"use strict";
+
+/* ───────── Facts and constants ───────── */
+const SHELF = 12;               // seconds in this study (180 s in the product)
+const PRODUCT = 180;
+const TAU = Math.PI * 2;
+const NETS = ["Ethereum", "Solana", "Base", "Arbitrum", "Polygon", "BNB Chain", "Avalanche", "Optimism"];
+const QUOTES = [["WETH", "USDC", "USDT"], ["SOL", "USDC"], ["WETH", "USDC"], ["WETH", "USDC", "ARB"], ["WPOL", "USDC"], ["WBNB", "USDT"], ["WAVAX", "USDC"], ["WETH", "OP"]];
+const BLUE = ["LINK", "UNI", "AAVE", "LDO", "CRV", "GMX", "SNX", "MKR", "PENDLE", "JUP", "PYTH", "RAY", "ENA", "COMP", "BAL", "AERO", "VELO", "QI", "CAKE", "WBTC"];
+const MEME = ["PEPE", "BONK", "WIF", "FROG", "MOGU", "ZORP", "BLOOP", "GIGA", "TOAD", "NUB", "HONK", "KEKW", "MOTH", "SNEK", "PUDGE", "LOAF"];
+const TONES = ["safe", "warning", "danger"];
+const WORDS = ["SAFE", "WARNING", "DANGER"];
+const ADVICE = ["Trade with caution", "Monitor closely", "Do not trade"];
+const FLAGS = ["Thin liquidity, under $10,000", "Volume over 10× the reserve", "Pool under an hour old"];
+const RGB = [[63, 224, 169], [255, 203, 69], [255, 122, 97]];
+const HAZE = [169, 174, 214];
+const TOTAL = 2418;
+
+const qs = new URLSearchParams(location.search);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const noLoader = qs.has("noloader") || reduced;
+const canCanvas = (() => { try { return !!document.createElement("canvas").getContext("2d"); } catch (e) { return false; } })();
+const motion = canCanvas && !reduced;
+const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+const tallMQ = matchMedia("(max-width: 759px), (max-width: 1100px) and (orientation: portrait)");
+
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const fmt = n => n.toLocaleString("en-US");
+const toneOf = s => s >= 80 ? 0 : s >= 50 ? 1 : 2;
+
+/* ───────── Sprites ───────── */
+function mkCanvas(s) { const c = document.createElement("canvas"); c.width = c.height = s; return c; }
+const STEPS = 12;
+let SPR = null, RING = null, HOT = null;
+function buildSprites() {
+  const S = 64;
+  SPR = RGB.map(rgb => {
+    const arr = [];
+    for (let i = 0; i < STEPS; i++) {
+      const k = i / (STEPS - 1);
+      const m = easeOut(k) * 0.72;
+      const c = rgb.map((v, j) => Math.round(v + (HAZE[j] - v) * m));
+      const a = 1 - k * 0.55, g = 1 - k * 0.85;
+      const cv = mkCanvas(S), x = cv.getContext("2d");
+      const gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+      gr.addColorStop(0, `rgba(${c},${a})`);
+      gr.addColorStop(0.16, `rgba(${c},${a})`);
+      gr.addColorStop(0.24, `rgba(${c},${a * 0.42 * g})`);
+      gr.addColorStop(0.5, `rgba(${c},${a * 0.1 * g})`);
+      gr.addColorStop(1, `rgba(${c},0)`);
+      x.fillStyle = gr; x.fillRect(0, 0, S, S);
+      arr.push(cv);
+    }
+    return arr;
+  });
+  HOT = RGB.map(rgb => {
+    const cv = mkCanvas(S), x = cv.getContext("2d");
+    const gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, "rgba(255,255,255,1)");
+    gr.addColorStop(0.1, "rgba(255,255,255,0.95)");
+    gr.addColorStop(0.2, `rgba(${rgb},0.8)`);
+    gr.addColorStop(0.45, `rgba(${rgb},0.22)`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = gr; x.fillRect(0, 0, S, S);
+    return cv;
+  });
+  const R = 32; RING = mkCanvas(R); const x = RING.getContext("2d");
+  x.strokeStyle = `rgb(${HAZE})`; x.lineWidth = 2.6;
+  x.beginPath(); x.arc(R / 2, R / 2, R * 0.33, 0, TAU); x.stroke();
+  x.lineWidth = 2; x.beginPath(); x.moveTo(R * 0.31, R * 0.69); x.lineTo(R * 0.69, R * 0.31); x.stroke();
+}
+
+/* ───────── The field ───────── */
+class Field {
+  constructor(canvas, o) {
+    this.c = canvas; this.ctx = canvas.getContext("2d"); this.o = o;
+    const n = o.count, r = rng(o.seed || 7);
+    this.n = n;
+    this.orb = new Uint8Array(n); this.th = new Float32Array(n); this.jit = new Float32Array(n); this.wob = new Float32Array(n);
+    this.t0 = new Float32Array(n); this.rest = new Float32Array(n); this.score = new Uint8Array(n); this.gen = new Uint16Array(n);
+    this.lock = new Uint8Array(n);
+    this.xs = new Float32Array(n); this.ys = new Float32Array(n); this.ss = new Float32Array(n); this.as = new Float32Array(n); this.kd = new Int16Array(n);
+    this.meta = new Map();
+    // counts per orbit ∝ radius
+    const w = []; let sum = 0;
+    for (let k = 0; k < 8; k++) { w.push(0.2 + k * 0.8 / 7); sum += w[k]; }
+    let i = 0;
+    for (let k = 0; k < 8; k++) {
+      const cnt = k === 7 ? n - i : Math.round(n * w[k] / sum);
+      for (let j = 0; j < cnt && i < n; j++, i++) {
+        this.orb[i] = k;
+        this.th[i] = r() * TAU;
+        this.jit[i] = (r() + r() + r() - 1.5) * 0.17;
+        this.wob[i] = r() * TAU;
+        this.rest[i] = 0.08 + r() * 0.5;
+        const v = r();
+        this.score[i] = v < 0.56 ? 80 + (r() * 18 | 0) : v < 0.84 ? 50 + (r() * 30 | 0) : 6 + (r() * 44 | 0);
+        this.t0[i] = -r() * SHELF * (1 + this.rest[i]);
+      }
+    }
+    this.r = r;
+    this.clock = 0; this.orbitT = 0; this.orbitScale = 1;
+    this.mx = -999; this.my = -999; this.lensA = 0; this.lensOn = false;
+    this.hover = -1; this.focus = -1; this.pulses = [];
+    this.loader = null; this.dim = null; this.anchor = null;
+    this.resize();
+  }
+  resize() {
+    const rect = this.c.getBoundingClientRect();
+    const W = Math.max(1, rect.width), H = Math.max(1, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.W = W; this.H = H; this.dpr = dpr;
+    this.c.width = Math.round(W * dpr); this.c.height = Math.round(H * dpr);
+    Object.assign(this, this.o.layout(W, H));
+    this.spacing = (this.rMax - this.rMin) / 7;
+  }
+  rk(k) { return this.rMin + k * this.spacing; }
+  renew(i) {
+    const r = this.r;
+    let s = this.score[i] + Math.round((r() - 0.5) * 12);
+    if (r() < 0.05) s = Math.round(6 + r() * 92);
+    this.score[i] = clamp(s, 3, 98);
+    this.t0[i] = this.clock;
+    this.rest[i] = 0.08 + r() * 0.5;
+    this.gen[i]++;
+  }
+  age(i) { return (this.clock - this.t0[i]) / SHELF; }
+  reading(i) {
+    const m = this.meta.get(i);
+    const tone = toneOf(this.score[i]);
+    if (m) return { pair: m.pair, net: NETS[this.orb[i]], score: this.score[i], tone, flags: m.flags, age: this.age(i) };
+    const r = rng(i * 7919 + 13), k = this.orb[i];
+    const meme = tone === 2 || r() < 0.25;
+    const base = (meme ? MEME : BLUE)[(r() * (meme ? MEME.length : BLUE.length)) | 0];
+    const q = QUOTES[k][(r() * QUOTES[k].length) | 0];
+    const fr = rng(i * 104729 + this.gen[i] * 31 + 5);
+    const flags = [];
+    if (tone === 2) { const a = (fr() * 3) | 0; flags.push(FLAGS[a]); if (fr() < 0.55) flags.push(FLAGS[(a + 1 + ((fr() * 2) | 0)) % 3]); }
+    else if (tone === 1 && fr() < 0.45) flags.push(FLAGS[(fr() * 3) | 0]);
+    return { pair: `${base} / ${q === base ? "USDC" : q}`, net: NETS[k], score: this.score[i], tone, flags, age: this.age(i) };
+  }
+  counts() {
+    let cur = 0;
+    for (let i = 0; i < this.n; i++) if (this.age(i) < 1) cur++;
+    return cur;
+  }
+  pulse(i, rgb) { this.pulses.push({ i, t: this.clock, rgb }); }
+  step(dt) {
+    this.clock += dt;
+    this.orbitScale += ((this.lensOn ? 0.18 : 1) - this.orbitScale) * Math.min(1, dt * 4);
+    this.orbitT += dt * this.orbitScale;
+    this.lensA += ((this.lensOn ? 1 : 0) - this.lensA) * Math.min(1, dt * 9);
+  }
+  draw() {
+    const { ctx, W, H, dpr, n } = this;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const cosR = Math.cos(this.rot), sinR = Math.sin(this.rot), sq = this.squash;
+    // camera (loader)
+    let camX = this.cx, camY = this.cy, camS = 1, L = this.loader, lp = 1;
+    if (L) {
+      lp = L.p;
+      const cam = easeInOut(clamp((lp - 0.58) / 0.42, 0, 1));
+      camX = W / 2 + (this.cx - W / 2) * cam; camY = H / 2 + (this.cy - H / 2) * cam; camS = 1.45 + (1 - 1.45) * cam;
+    }
+    const lens = this.lensA > 0.02, LR = this.o.lensR || 84, LR2 = LR * LR, mx = this.mx, my = this.my;
+    const dim = this.dim;
+    const base = this.o.dot || 1;
+    let best = -1, bestD = (this.hover >= 0 ? 34 : 22) ** 2;
+    const tOrb = this.orbitT, clock = this.clock;
+    for (let i = 0; i < n; i++) {
+      const k = this.orb[i];
+      let age = (clock - this.t0[i]) / SHELF;
+      if (age > 1 + this.rest[i] && !this.lock[i]) { this.renew(i); age = 0; }
+      let rr = this.rMin + (k + this.jit[i]) * this.spacing;
+      const om = 0.075 * Math.pow(this.rMin / rr, 0.6) * (this.o.speed || 1);
+      let th = this.th[i] + tOrb * om;
+      let grow = 1;
+      if (L) {
+        const pk = clamp((lp - 0.16 - k * 0.05) / 0.48, 0, 1);
+        grow = easeOut(pk);
+        rr *= grow; th -= (1 - grow) * 1.6;
+      }
+      const ex = rr * Math.cos(th), ey = rr * sq * Math.sin(th) + Math.sin(this.wob[i] + tOrb * 0.4) * 2.2;
+      let x = camX + (ex * cosR - ey * sinR) * camS;
+      let y = camY + (ex * sinR + ey * cosR) * camS;
+      const depth = (Math.sin(th) + 1) * 0.5; // 1 = front
+      let s = (0.78 + depth * 0.36) * camS * base, a = 0.5 + depth * 0.5;
+      if (lens) {
+        const dx = x - mx, dy = y - my, d2 = dx * dx + dy * dy;
+        if (d2 < LR2) {
+          const d = Math.sqrt(d2), f = 1 + 0.75 * this.lensA * (1 - d / LR) ** 2;
+          x = mx + dx * f; y = my + dy * f; s *= f; a = Math.min(1, a + 0.3 * this.lensA);
+          if (d2 < bestD) { bestD = d2; best = i; }
+        }
+      }
+      if (dim && !L && x > dim.l && x < dim.r && y > dim.t && y < dim.b) a *= 0.26;
+      if (L && grow < 1) a *= 0.4 + grow * 0.6;
+      this.xs[i] = x; this.ys[i] = y; this.ss[i] = s; this.as[i] = a;
+      this.kd[i] = age >= 1 ? -1 : Math.min(STEPS - 1, (age * STEPS) | 0) + (age < 0.06 ? 100 : 0) + toneOf(this.score[i]) * 1000;
+      if (age < 0.06) this.ss[i] = s * (1 + 2.2 * (1 - age / 0.06));
+    }
+    if (lens && this.hover >= 0 && best !== this.hover) {
+      const dx = this.xs[this.hover] - mx, dy = this.ys[this.hover] - my;
+      if (dx * dx + dy * dy < 34 * 34) best = this.hover;
+    }
+    this.hover = lens && this.lensOn ? best : -1;
+
+    // lens wash under the dots
+    if (lens) {
+      ctx.globalAlpha = this.lensA;
+      const g = ctx.createRadialGradient(mx, my, 0, mx, my, LR);
+      g.addColorStop(0, "rgba(51,64,255,0.16)"); g.addColorStop(1, "rgba(51,64,255,0.02)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, LR, 0, TAU); ctx.fill();
+    }
+    // stale rings
+    ctx.globalCompositeOperation = "source-over";
+    for (let i = 0; i < n; i++) {
+      if (this.kd[i] !== -1) continue;
+      const s = 7.5 * this.ss[i];
+      ctx.globalAlpha = this.as[i] * 0.46;
+      ctx.drawImage(RING, this.xs[i] - s / 2, this.ys[i] - s / 2, s, s);
+    }
+    // fresh glows
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < n; i++) {
+      const kd = this.kd[i];
+      if (kd === -1) continue;
+      const tone = (kd / 1000) | 0, rem = kd - tone * 1000, hot = rem >= 100, st = hot ? rem - 100 : rem;
+      const s = (13.5 - st * 0.6) * this.ss[i];
+      ctx.globalAlpha = this.as[i];
+      ctx.drawImage(hot ? HOT[tone] : SPR[tone][st], this.xs[i] - s / 2, this.ys[i] - s / 2, s, s);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+
+    // loader seed point
+    if (L && lp < 0.3) {
+      const a = 1 - clamp((lp - 0.12) / 0.18, 0, 1), s = 46 + Math.sin(lp * 40) * 4;
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = a;
+      ctx.drawImage(HOT[0], W / 2 - s / 2, H / 2 - s / 2, s, s);
+      ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    }
+
+    // network labels
+    if (this.o.labels && !L && !tallMQ.matches) {
+      ctx.font = "500 10.5px 'IBM Plex Mono', monospace"; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic";
+      const hk = this.hover >= 0 ? this.orb[this.hover] : this.focus >= 0 ? this.orb[this.focus] : -1;
+      for (let k = 0; k < 8; k++) {
+        const r = this.rk(k);
+        const x = this.cx + r * cosR - 8, y = this.cy + r * sinR - 9;
+        ctx.fillStyle = k === hk ? "rgba(238,240,255,0.95)" : "rgba(143,149,200,0.62)";
+        ctx.fillText(NETS[k], x, y);
+      }
+    }
+
+    // focus marker and leader line
+    const f = this.focus;
+    if (f >= 0 && !L) {
+      const x = this.xs[f], y = this.ys[f], fresh = this.age(f) < 1;
+      const col = fresh ? `rgb(${RGB[toneOf(this.score[f])]})` : `rgb(${HAZE})`;
+      ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.95;
+      ctx.beginPath(); ctx.arc(x, y, 10, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(x, y, 15, this.clock * 1.4, this.clock * 1.4 + 1.1); ctx.stroke();
+      if (this.focusLabel) {
+        ctx.globalAlpha = 1; ctx.font = "500 11px 'IBM Plex Mono', monospace"; ctx.textBaseline = "middle";
+        const tw = ctx.measureText(this.focusLabel).width, right = x + 32 + tw < this.W; ctx.textAlign = right ? "left" : "right";
+        ctx.fillStyle = "rgba(6,10,46,0.75)";
+        ctx.fillRect(right ? x + 20 : x - 26 - tw, y - 9, tw + 6, 18);
+        ctx.fillStyle = col; ctx.fillText(this.focusLabel, right ? x + 23 : x - 23, y);
+      }
+      const A = this.anchor;
+      if (A) {
+        const ax = clamp(x, A.l + 18, A.r - 18), ay = clamp(y, A.t, A.b);
+        const px = x < A.l ? A.l : x > A.r ? A.r : ax, py = (x >= A.l && x <= A.r) ? (y < A.t ? A.t : A.b) : clamp(y, A.t + 22, A.b - 22);
+        const dx = px - x, dy = py - y, d = Math.hypot(dx, dy) || 1;
+        ctx.strokeStyle = "rgba(238,240,255,0.34)"; ctx.lineWidth = 1; ctx.globalAlpha = 1;
+        ctx.setLineDash([2, 4]); ctx.lineDashOffset = -this.clock * 12;
+        ctx.beginPath(); ctx.moveTo(x + dx / d * 16, y + dy / d * 16); ctx.lineTo(px, py); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    // hover marker
+    const h = this.hover;
+    if (h >= 0) {
+      const x = this.xs[h], y = this.ys[h], fresh = this.age(h) < 1;
+      ctx.strokeStyle = fresh ? `rgb(${RGB[toneOf(this.score[h])]})` : `rgb(${HAZE})`;
+      ctx.globalAlpha = this.lensA; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke();
+    }
+    // pulses
+    for (let p = this.pulses.length - 1; p >= 0; p--) {
+      const P = this.pulses[p], e = (this.clock - P.t);
+      if (e > 2.6) { this.pulses.splice(p, 1); continue; }
+      const x = this.xs[P.i], y = this.ys[P.i];
+      for (let w = 0; w < 2; w++) {
+        const q = (e - w * 0.5) / 1.3;
+        if (q < 0 || q > 1) continue;
+        ctx.globalAlpha = (1 - q) * 0.9; ctx.strokeStyle = `rgb(${P.rgb})`; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 6 + easeOut(q) * 34, 0, TAU); ctx.stroke();
+      }
+    }
+    // lens ring
+    if (lens) {
+      ctx.globalAlpha = this.lensA;
+      ctx.strokeStyle = "rgba(238,240,255,0.42)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(mx, my, LR, 0, TAU); ctx.stroke();
+      const a0 = this.clock * 1.5;
+      ctx.strokeStyle = "rgba(140,147,255,1)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, my, LR, a0, a0 + 0.8); ctx.stroke();
+      ctx.strokeStyle = "rgba(238,240,255,0.5)"; ctx.lineWidth = 1;
+      for (let q = 0; q < 4; q++) {
+        const an = q * Math.PI / 2;
+        ctx.beginPath(); ctx.moveTo(mx + Math.cos(an) * (LR + 3), my + Math.sin(an) * (LR + 3)); ctx.lineTo(mx + Math.cos(an) * (LR + 9), my + Math.sin(an) * (LR + 9)); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(238,240,255,0.8)"; ctx.fillRect(mx - 0.5, my - 4, 1, 8); ctx.fillRect(mx - 4, my - 0.5, 8, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* ───────── Reading view (DOM) ───────── */
+function readingView(root) {
+  const q = s => root.querySelector(s);
+  const el = { pair: q(".rd__pair"), net: q(".rd__net"), score: q(".rd__score"), verdict: q(".rd__verdict"), advice: q(".rd__advice"), flags: q(".rd__flags"), count: q(".rd__count"), bar: q(".rd__bar i") };
+  const last = {};
+  const set = (key, node, v) => { if (last[key] !== v) { last[key] = v; node.textContent = v; } };
+  return (r, opts = {}) => {
+    const stale = r.age >= 1;
+    const state = stale ? "stale" : "fresh", tone = TONES[r.tone];
+    if (root.dataset.state !== state) root.dataset.state = state;
+    if (root.dataset.tone !== tone) root.dataset.tone = tone;
+    set("pair", el.pair, r.pair); set("net", el.net, r.net);
+    set("score", el.score, String(r.score)); set("verdict", el.verdict, WORDS[r.tone]);
+    set("advice", el.advice, stale ? "Score and advice withheld" : ADVICE[r.tone]);
+    const fk = (stale ? "~" : "") + r.flags.join("|");
+    if (last.flags !== fk) {
+      last.flags = fk;
+      const list = stale ? ["Waiting for a fresh reading"] : r.flags.length ? r.flags : ["No flags"];
+      el.flags.replaceChildren(...list.map(t => { const li = document.createElement("li"); li.textContent = t; if (stale || !r.flags.length) li.className = "none"; return li; }));
+    }
+    const c = opts.still ? "Expires in 180 s" : stale ? `Expired ${Math.floor((r.age - 1) * PRODUCT)} s ago` : `Expires in ${Math.max(1, Math.ceil((1 - r.age) * PRODUCT))} s`;
+    set("count", el.count, c);
+    const sx = stale ? 0 : clamp(1 - r.age, 0, 1).toFixed(3);
+    if (last.bar !== sx) { last.bar = sx; el.bar.style.transform = `scaleX(${sx})`; }
+  };
+}
+
+/* ───────── The hero ───────── */
+const hero = document.getElementById("product");
+const card = document.getElementById("card");
+const peek = document.getElementById("peek");
+const copy = document.getElementById("copy");
+const live = document.getElementById("live");
+const renderCard = readingView(card);
+const renderPeek = readingView(peek);
+
+const SCRIPT = [
+  { pair: "WETH / USDC", net: 0, score: 88, flags: [] },
+  { pair: "FROG / WETH", net: 2, score: 31, flags: ["Thin liquidity, $6,400", "Pool under an hour old, 40 min"] },
+  { pair: "JUP / SOL", net: 1, score: 64, flags: ["Volume 12× the reserve"] },
+];
+const STALE_HOLD = 2.8; // seconds the card holds STALE before the next pool
+
+function heroLayout(W, H) {
+  if (tallMQ.matches) {
+    const rot = -Math.PI / 2 + 0.2, squash = 0.44;
+    const rMax = Math.min(H * 0.39, (W / 2 - 6) / (Math.abs(Math.cos(rot)) + squash * Math.abs(Math.sin(rot))));
+    return { cx: W / 2, cy: H * 0.6, rot, squash, rMax, rMin: rMax * 0.2 };
+  }
+  const rot = -0.22, squash = 0.4, cx = W * 0.63;
+  const rMax = Math.min((W - 40 - cx) / Math.cos(rot), H * 0.72);
+  return { cx, cy: H * 0.56, rot, squash, rMax, rMin: rMax * 0.19 };
+}
+
+if (!motion) {
+  document.documentElement.classList.add("is-poster");
+  document.body.classList.add("is-poster");
+}
+
+let field = null, mini = null;
+const feat = { idx: [], step: 0, phase: "fresh", until: 0 };
+
+function relRect(el) {
+  const a = el.getBoundingClientRect(), b = hero.getBoundingClientRect();
+  return { l: a.left - b.left, r: a.right - b.left, t: a.top - b.top, b: a.bottom - b.top };
+}
+function measure() {
+  if (!field) return;
+  field.resize();
+  const c = relRect(copy);
+  field.dim = { l: c.l - 30, r: c.r + 30, t: c.t - 24, b: c.b + 20 };
+  field.anchor = relRect(card);
+}
+function pickFeatured() {
+  // one front-facing point per scripted pool, on its network's orbit
+  feat.idx = SCRIPT.map((s, j) => {
+    let best = -1, bs = -9;
+    for (let i = 0; i < field.n; i++) {
+      if (field.orb[i] !== s.net || field.lock[i]) continue;
+      const v = Math.sin(field.th[i] + 0.6 + j * 0.7) - Math.abs(field.jit[i]);
+      if (v > bs) { bs = v; best = i; }
+    }
+    field.lock[best] = 1;
+    field.meta.set(best, s);
+    field.score[best] = s.score;
+    field.t0[best] = -SHELF * 3;
+    return best;
+  });
+}
+function startFeatured(j) {
+  feat.step = j; feat.phase = "fresh";
+  const i = feat.idx[j], s = SCRIPT[j];
+  field.score[i] = s.score; field.t0[i] = field.clock; field.focus = i;
+  card.classList.remove("is-new"); void card.offsetWidth; card.classList.add("is-new");
+  live.textContent = `New reading: ${s.pair} on ${NETS[s.net]}, ${s.score}, ${WORDS[toneOf(s.score)]}. ${ADVICE[toneOf(s.score)]}.`;
+}
+function tickFeatured() {
+  const i = feat.idx[feat.step], age = field.age(i);
+  if (feat.phase === "fresh" && age >= 1) { feat.phase = "stale"; feat.until = field.clock + STALE_HOLD; live.textContent = "Reading expired. Score and advice withheld."; }
+  else if (feat.phase === "stale" && field.clock >= feat.until) startFeatured((feat.step + 1) % SCRIPT.length);
+}
+
+let pinned = -1, pinUntil = 0;
+function heroFrame() {
+  const r = pinned >= 0 ? field.reading(pinned) : field.reading(feat.idx[feat.step]);
+  renderCard(r);
+  if (field.hover >= 0 && field.lensA > 0.4) {
+    renderPeek(field.reading(field.hover));
+    const x = field.xs[field.hover], y = field.ys[field.hover];
+    const pw = 228, ph = peek.offsetHeight || 150;
+    let px = x + 24, py = y - ph / 2;
+    py = clamp(py, 70, field.H - ph - 16);
+    const A = field.anchor, hits = (X, Y) => A && X < A.r + 8 && X + pw > A.l - 8 && Y < A.b + 8 && Y + ph > A.t - 8;
+    if (px + pw > field.W - 16 || hits(px, py)) px = x - 24 - pw;
+    if (hits(px, py)) py = Math.max(70, A.t - ph - 12);
+    peek.style.transform = `translate3d(${px | 0}px, ${py | 0}px, 0)`;
+    peek.classList.add("is-on");
+  } else peek.classList.remove("is-on");
+}
+
+/* stats */
+const stAll = document.getElementById("st-all"), stCur = document.getElementById("st-cur"), stStale = document.getElementById("st-stale");
+function stats() {
+  if (!field) return;
+  const cur = Math.round(field.counts() / field.n * TOTAL);
+  stCur.textContent = fmt(cur); stStale.textContent = fmt(TOTAL - cur);
+}
+
+/* pointer: the scanning lens */
+function overUI(t) { return !!(t && t.closest && t.closest(".copy, .card, .top, .note, .sheet")); }
+if (motion) {
+  hero.addEventListener("pointermove", e => {
+    if (!field || field.loader || e.pointerType !== "mouse") return;
+    const b = hero.getBoundingClientRect();
+    field.mx = e.clientX - b.left; field.my = e.clientY - b.top;
+    const dx = field.mx - field.cx, dy = field.my - field.cy, c = Math.cos(field.rot), sn = Math.sin(field.rot);
+    const u = dx * c + dy * sn, v = -dx * sn + dy * c;
+    const inside = (u / (field.rMax * 1.08)) ** 2 + (v / (field.rMax * field.squash * 1.35)) ** 2 < 1;
+    const on = inside && !overUI(e.target);
+    field.lensOn = on; hero.classList.toggle("is-lens", on);
+  });
+  hero.addEventListener("pointerleave", () => { if (field) { field.lensOn = false; hero.classList.remove("is-lens"); } });
+  // touch: tap a pool to read it
+  hero.addEventListener("pointerup", e => {
+    if (!field || e.pointerType === "mouse" || overUI(e.target)) return;
+    const b = hero.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    let best = -1, bd = 30 * 30;
+    for (let i = 0; i < field.n; i++) { const dx = field.xs[i] - x, dy = field.ys[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) {
+      pinned = best; field.focus = best; pinUntil = performance.now() + 7000;
+      field.pulse(best, field.age(best) < 1 ? RGB[toneOf(field.score[best])] : HAZE);
+      card.classList.remove("is-new"); void card.offsetWidth; card.classList.add("is-new");
+      const r = field.reading(best);
+      live.textContent = r.age < 1 ? `${r.pair} on ${r.net}: ${r.score}, ${WORDS[r.tone]}.` : `${r.pair} on ${r.net}: stale, score withheld.`;
+    } else unpin();
+  });
+}
+function unpin() { if (pinned >= 0) { pinned = -1; field.focus = feat.idx[feat.step]; } }
+
+/* Check a pool: bring the next reading in now */
+document.querySelectorAll(".js-check").forEach(b => b.addEventListener("click", () => {
+  if (hero.getBoundingClientRect().top < -40) hero.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+  if (!field) { posterNext(); return; }
+  unpin();
+  startFeatured((feat.step + 1) % SCRIPT.length);
+  field.pulse(feat.idx[feat.step], RGB[toneOf(SCRIPT[feat.step].score)]);
+}));
+
+/* ───────── Poster (no canvas, reduced motion) ───────── */
+function buildPoster(svg, W, H, L, opts = {}) {
+  const ns = "http://www.w3.org/2000/svg";
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  const r = rng(11);
+  const g = document.createElementNS(ns, "g");
+  g.setAttribute("transform", `translate(${L.cx} ${L.cy}) rotate(${L.rot * 180 / Math.PI})`);
+  const sp = (L.rMax - L.rMin) / 7;
+  const cols = ["#3FE0A9", "#FFCB45", "#FF7A61"];
+  for (let k = 0; k < 8; k++) {
+    const rx = L.rMin + k * sp, ry = rx * L.squash;
+    const e = document.createElementNS(ns, "ellipse");
+    e.setAttribute("rx", rx); e.setAttribute("ry", ry); e.setAttribute("fill", "none");
+    e.setAttribute("stroke", "#A9AED6"); e.setAttribute("stroke-opacity", "0.38"); e.setAttribute("stroke-width", "1.1");
+    e.setAttribute("stroke-dasharray", "0.01 7"); e.setAttribute("stroke-linecap", "round");
+    g.appendChild(e);
+    const cnt = Math.round(10 + k * 7 * (opts.density || 1));
+    for (let j = 0; j < cnt; j++) {
+      const th = r() * TAU, v = r(), c = document.createElementNS(ns, "circle");
+      const jr = rx + (r() - 0.5) * sp * 0.5;
+      c.setAttribute("cx", (jr * Math.cos(th)).toFixed(1)); c.setAttribute("cy", (jr * L.squash * Math.sin(th)).toFixed(1));
+      if (v < 0.24) { c.setAttribute("r", "2.6"); c.setAttribute("fill", "none"); c.setAttribute("stroke", "#A9AED6"); c.setAttribute("stroke-opacity", ".6"); }
+      else { c.setAttribute("r", (1.4 + r() * 1.1).toFixed(1)); c.setAttribute("fill", cols[v < 0.68 ? 0 : v < 0.88 ? 1 : 2]); c.setAttribute("fill-opacity", (0.55 + r() * 0.45).toFixed(2)); }
+      g.appendChild(c);
+    }
+  }
+  svg.appendChild(g);
+}
+let posterStep = 0;
+function posterNext() { posterStep = (posterStep + 1) % SCRIPT.length; const s = SCRIPT[posterStep]; renderCard({ pair: s.pair, net: NETS[s.net], score: s.score, tone: toneOf(s.score), flags: s.flags, age: 0 }, { still: true }); }
+function drawPosters() {
+  const b = hero.getBoundingClientRect();
+  buildPoster(document.getElementById("poster"), b.width, b.height, heroLayout(b.width, b.height));
+  const m = document.getElementById("miniPoster");
+  const mb = m.getBoundingClientRect(), mw = Math.max(200, mb.width), mh = Math.max(120, mb.height), mr = Math.min(mw * 0.47, mh * 0.47 / 0.77);
+  buildPoster(m, mw, mh, { cx: mw / 2, cy: mh / 2, rot: -0.22, squash: 0.56, rMax: mr, rMin: mr * 0.2 }, { density: 0.5 });
+}
+
+/* ───────── Beat: your agent asks ───────── */
+const logIn = document.getElementById("logIn");
+const logBox = document.getElementById("log");
+const miniCap = document.getElementById("miniCap");
+const A_IDX = { orb: 0 }, B_IDX = { orb: 2 };
+const J1 = [
+  ["{", ""], ['  <span class="k">"network"</span>: <span class="s">"eth"</span>,'], ['  <span class="k">"freshness"</span>: <span class="ok">"fresh"</span>,'],
+  ['  <span class="k">"status"</span>: <span class="ok">"SAFE"</span>,'], ['  <span class="k">"health_score"</span>: <span class="ok">88</span>,'],
+  ['  <span class="k">"recommendation"</span>: <span class="s">"TRADE_WITH_CAUTION"</span>,'], ['  <span class="k">"flags"</span>: []'], ["}"],
+];
+const J2 = [
+  ["{"], ['  <span class="k">"network"</span>: <span class="s">"base"</span>,'], ['  <span class="k">"freshness"</span>: <span class="stl">"stale"</span>,'],
+  ['  <span class="k">"status"</span>: <span class="stl">"UNKNOWN"</span>,'], ['  <span class="k">"health_score"</span>: <span class="nil">null</span>,'],
+  ['  <span class="k">"recommendation"</span>: <span class="nil">null</span>,'], ['  <span class="k">"flags"</span>: []'], ["}"],
+];
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function addFLIP(node) {
+  const before = logIn.getBoundingClientRect().top;
+  logIn.appendChild(node);
+  const after = logIn.getBoundingClientRect().top;
+  const d = before - after;
+  if (d && !reduced) {
+    logIn.style.transition = "none"; logIn.style.transform = `translateY(${d}px)`;
+    void logIn.offsetWidth;
+    logIn.style.transition = "transform .55s cubic-bezier(.2,.7,.2,1)"; logIn.style.transform = "none";
+  }
+  return node;
+}
+const BEAT = [
+  [0, () => addFLIP(el("div", "msg msg--user", "Swap 2 ETH into USDC on the WETH/USDC pool."))],
+  [900, () => addFLIP(el("div", "msg msg--agent", '<span class="who">Agent</span>Checking the pool with RexCheck first.'))],
+  [1500, () => addFLIP(el("div", "call", '<span class="spin"></span><b>pool_status</b>(address: "0x88e6…5640", network: "eth")'))],
+  [2300, () => json(J1, false, () => miniHit("A"))],
+  [3900, () => addFLIP(el("div", "msg msg--agent", '<span class="who">Agent</span>Fresh reading: 88, SAFE, trade with caution. Swapping 2 ETH.'))],
+  [5900, () => addFLIP(el("div", "msg msg--user", "Now put 5,000 USDC into FROG on Base."))],
+  [6800, () => addFLIP(el("div", "call", '<span class="spin"></span><b>pool_status</b>(address: "0x4f2a…c19e", network: "base")'))],
+  [7600, () => json(J2, true, () => miniHit("B"))],
+  [9300, () => addFLIP(el("div", "msg msg--agent decline", '<span class="who">Agent</span>That reading is stale: no score and no advice. <em>I won\'t trade</em> until RexCheck has a fresh one.'))],
+];
+function json(lines, stale, done) {
+  const calls = logIn.querySelectorAll(".call"); const c = calls[calls.length - 1]; if (c) c.classList.add("done");
+  const pre = el("pre", "json" + (stale ? " stale" : ""));
+  pre.setAttribute("aria-label", stale ? "pool_status reply: stale, health score null, recommendation null" : "pool_status reply: fresh, SAFE, health score 88, trade with caution");
+  addFLIP(pre);
+  if (reduced) { pre.innerHTML = lines.map(l => `<span class="l">${l[0]}</span>`).join(""); done(); return; }
+  let i = 0;
+  const id = setInterval(() => {
+    if (i >= lines.length) { clearInterval(id); done(); return; }
+    const before = logIn.getBoundingClientRect().top;
+    pre.insertAdjacentHTML("beforeend", `<span class="l">${lines[i++][0]}</span>`);
+    const d = before - logIn.getBoundingClientRect().top;
+    if (d) { logIn.style.transition = "none"; logIn.style.transform = `translateY(${d}px)`; void logIn.offsetWidth; logIn.style.transition = "transform .3s ease-out"; logIn.style.transform = "none"; }
+  }, 70);
+  timers.push(id);
+}
+let timers = [], beatRunning = false, beatDone = false;
+function miniHit(which) {
+  if (which === "A") {
+    miniCap.innerHTML = "<b>WETH / USDC</b> · Ethereum · fresh 88";
+    if (mini) { const i = A_IDX.i; mini.score[i] = 88; mini.t0[i] = mini.clock; mini.focus = i; mini.focusLabel = "WETH / USDC  88"; mini.pulse(i, RGB[0]); }
+  } else {
+    miniCap.innerHTML = "<b>FROG / WETH</b> · Base · stale, no score";
+    if (mini) { const i = B_IDX.i; mini.focus = i; mini.focusLabel = "FROG / WETH  stale"; mini.pulse(i, HAZE); }
+  }
+}
+function resetBeat() {
+  timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = [];
+  logIn.replaceChildren(); logIn.style.transform = "none";
+  miniCap.textContent = "Waiting for a call";
+  if (mini) { mini.focus = -1; mini.pulses = []; mini.t0[A_IDX.i] = -SHELF * 3; mini.t0[B_IDX.i] = -SHELF * 3; }
+}
+function playBeat() {
+  resetBeat(); beatRunning = true; beatDone = false;
+  BEAT.forEach(([t, fn]) => timers.push(setTimeout(fn, t)));
+  timers.push(setTimeout(() => { beatRunning = false; beatDone = true; }, 9800));
+  timers.push(setTimeout(() => { if (beatVisible) playBeat(); }, 17000));
+}
+function stillBeat() {
+  resetBeat();
+  BEAT.forEach(([, fn]) => fn());
+  logIn.querySelectorAll(".call").forEach(c => c.classList.add("done"));
+  miniCap.innerHTML = "<b>FROG / WETH</b> · Base · stale, no score";
+}
+document.getElementById("replay").addEventListener("click", () => reduced ? stillBeat() : playBeat());
+let beatVisible = false;
+new IntersectionObserver(es => es.forEach(e => {
+  beatVisible = e.isIntersecting;
+  if (e.isIntersecting && !beatRunning && !reduced) playBeat();
+}), { threshold: 0.45 }).observe(document.getElementById("agents"));
+
+/* Connect your agent: copy the MCP config */
+document.querySelectorAll(".js-copy").forEach(b => b.addEventListener("click", async () => {
+  const cfg = JSON.stringify({ mcpServers: { rexcheck: { command: "node", args: ["mcp_server/index.js"] } } }, null, 2);
+  try { await navigator.clipboard.writeText(cfg); b.textContent = "MCP config copied"; } catch (e) { b.textContent = "Copy failed, see the README"; }
+  setTimeout(() => { b.textContent = "Connect your agent"; }, 2200);
+}));
+
+/* menu */
+const menuBtn = document.querySelector(".menu-btn"), sheet = document.getElementById("sheet");
+menuBtn.addEventListener("click", () => { const o = menuBtn.getAttribute("aria-expanded") !== "true"; menuBtn.setAttribute("aria-expanded", o); sheet.classList.toggle("is-open", o); });
+sheet.addEventListener("click", e => { if (e.target.closest("a")) { menuBtn.setAttribute("aria-expanded", "false"); sheet.classList.remove("is-open"); } });
+
+/* ───────── Boot ───────── */
+const loadcount = document.getElementById("loadcount");
+function finishLoader() { document.body.classList.remove("is-loading"); }
+
+if (!motion) {
+  drawPosters();
+  addEventListener("resize", drawPosters);
+  renderCard({ pair: SCRIPT[0].pair, net: NETS[0], score: 88, tone: 0, flags: [], age: 0 }, { still: true });
+  finishLoader();
+  if (reduced) stillBeat();
+  return;
+}
+
+buildSprites();
+const isTall = () => tallMQ.matches;
+field = new Field(document.getElementById("field"), { count: TOTAL, layout: heroLayout, labels: true, seed: 7, lensR: 84 });
+mini = new Field(document.getElementById("mini"), {
+  count: 700, seed: 3, speed: 1.4, dot: 0.95,
+  layout: (W, H) => { const squash = 0.56, rMax = Math.min(W * 0.47, H * 0.47 / (0.22 + squash * 0.976)); return { cx: W / 2, cy: H / 2, rot: -0.22, squash, rMax, rMin: rMax * 0.2 }; },
+});
+// beat: the two pools the agent asks about
+[A_IDX, B_IDX].forEach((o, j) => {
+  let best = -1, bs = -9;
+  for (let i = 0; i < mini.n; i++) { if (mini.orb[i] !== o.orb) continue; const v = Math.sin(mini.th[i] + (j ? 2.2 : 0.4)) - Math.abs(mini.jit[i]); if (v > bs) { bs = v; best = i; } }
+  o.i = best; mini.lock[best] = 1; mini.score[best] = j ? 31 : 88; mini.t0[best] = -SHELF * 3;
+});
+pickFeatured();
+measure();
+document.fonts && document.fonts.ready.then(measure);
+let rz = 0;
+addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); mini.resize(); }); });
+
+let heroVisible = true, miniVisible = false;
+new IntersectionObserver(es => es.forEach(e => { heroVisible = e.isIntersecting; })).observe(hero);
+new IntersectionObserver(es => es.forEach(e => { miniVisible = e.isIntersecting; })).observe(document.getElementById("mini"));
+
+const LOAD_MS = 2200;
+const t0 = performance.now();
+if (!noLoader) {
+  field.loader = { p: 0 };
+} else {
+  finishLoader();
+  startFeatured(0);
+}
+let featStarted = noLoader, last = t0, statT = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (field.loader) {
+    const p = clamp((now - t0) / LOAD_MS, 0, 1);
+    field.loader.p = p;
+    loadcount.textContent = `${fmt(Math.round(easeInOut(clamp((p - 0.1) / 0.7, 0, 1)) * TOTAL))} pools`;
+    if (p > 0.68 && document.body.classList.contains("is-loading")) finishLoader();
+    if (p >= 1) { field.loader = null; if (!featStarted) { featStarted = true; startFeatured(0); } }
+  }
+  if (heroVisible) {
+    field.step(dt);
+    if (featStarted) tickFeatured();
+    if (pinned >= 0 && now > pinUntil) unpin();
+    field.draw();
+    if (featStarted) heroFrame();
+    if ((statT += dt) > 0.5) { statT = 0; stats(); }
+  }
+  if (miniVisible) { mini.step(dt); mini.draw(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

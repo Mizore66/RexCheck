@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RexCheck · Live risk scores for DeFi liquidity pools</title>
+<meta name="description" content="RexCheck scores DeFi liquidity pools on eight networks from 0 to 100, says SAFE, WARNING or DANGER, and withholds the verdict once a reading is older than 180 seconds.">
+<meta name="theme-color" content="#1F2BDB">
+<meta name="robots" content="noindex, nofollow">
+<link rel="canonical" href="https://rexcheck.kaizhe.dev/">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta property="og:title" content="RexCheck · Live risk scores for DeFi liquidity pools">
+<meta property="og:type" content="website">
+<meta property="og:description" content="A health score for any DeFi liquidity pool, good for 180 seconds. After that, RexCheck stops vouching for it.">
+<meta property="og:url" content="https://rexcheck.kaizhe.dev/">
+<meta property="og:site_name" content="RexCheck">
+<meta property="og:image" content="https://rexcheck.kaizhe.dev/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="RexCheck's hero: a giant score of 88, SAFE, trade with caution, with its shelf-life bar draining on a Klein-blue field.">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // Loader gate: only with JS. Failsafe reveals the page if the module never runs.
+  (function () {
+    var d = document.documentElement;
+    d.classList.add("js");
+    if (/[?&]noloader\b/.test(location.search) || matchMedia("(prefers-reduced-motion: reduce)").matches) d.classList.add("in", "noloader");
+    window.__rcFailsafe = setTimeout(function () { d.classList.add("in", "loaded"); }, 3200);
+  })();
+</script>
+<script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+<a class="x-skip" href="#main">Skip to content</a>
+
+<!-- ───────── header ───────── -->
+<header class="hd" data-tone="blue">
+  <a class="hd-mark" href="#hero" aria-label="RexCheck, back to top"><i aria-hidden="true"></i><span>RexCheck</span></a>
+  <nav class="hd-nav" aria-label="Main">
+    <a href="#board">Board</a>
+    <a href="#one-number">Score</a>
+    <a href="#agents">Agents</a>
+    <a href="#token">Tokens</a>
+  </nav>
+  <a class="btn btn-cta hd-cta" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+  <button class="hd-menu" type="button" aria-expanded="false" aria-controls="menu"><span class="hd-menu-t">Menu</span><i aria-hidden="true"></i></button>
+</header>
+
+<div class="mn" id="menu" aria-label="Menu">
+  <nav class="mn-nav" aria-label="Menu">
+    <a href="#board"><span class="mn-n">01</span>Board</a>
+    <a href="#one-number"><span class="mn-n">02</span>Score</a>
+    <a href="#agents"><span class="mn-n">03</span>Agents</a>
+    <a href="#token"><span class="mn-n">04</span>Tokens</a>
+  </nav>
+  <div class="mn-reading" aria-hidden="true">
+    <p class="mn-pair"><span class="js-mn-pair">WETH / USDC</span> · <span class="js-mn-net">Ethereum</span></p>
+    <p class="mn-score"><span class="js-mn-num">88</span><span class="chip mn-chip js-mn-chip" data-band="SAFE">SAFE</span></p>
+    <span class="mn-bar"><span></span></span>
+    <p class="mn-say"><span>Every reading expires.</span> <span class="mn-left js-count">Expires in 3:00</span></p>
+  </div>
+  <div class="mn-foot">
+    <a class="btn btn-signal mn-cta" href="#check" data-action="check-pool">Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+    <a class="mn-board" href="http://localhost:3000" data-action="open-board" data-local hidden>Open the live board</a>
+  </div>
+</div>
+
+<main id="main">
+
+<!-- ───────── 1 · hero: every reading expires ───────── -->
+<section class="hr" id="hero" data-beat="hero" data-tone="blue" data-state="fresh" aria-labelledby="hr-h">
+  <span class="x-dots hr-dots" aria-hidden="true"><span class="hr-dotclip" id="hr-dotclip"><span class="x-dots"></span></span></span>
+  <div class="hr-body">
+    <div class="hr-copy">
+      <h1 class="hr-h" id="hr-h"><span class="ln"><span>Every reading</span></span> <span class="ln"><span>expires.</span></span></h1>
+      <p class="hr-line rv d2">A health score for any liquidity pool, good for 180 seconds. After that, RexCheck stops vouching for it.</p>
+      <div class="hr-actions rv d3">
+        <a class="btn btn-chalk" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+        <a class="x-link" href="#agents">Connect your agent</a>
+      </div>
+    </div>
+
+    <div class="hr-reading" id="hr-reading">
+      <p class="hr-pool rv d1"><b id="hr-pair">WETH / USDC</b><span class="hr-sep" aria-hidden="true"></span><span id="hr-net">Ethereum</span></p>
+      <button class="hr-numbtn" id="hr-numbtn" type="button" aria-expanded="false" aria-controls="hr-reasons">
+        <span class="x-sr">Show the reasons for this score</span>
+        <span class="hr-num" aria-hidden="true"><span class="hr-solid" id="hr-solid">88</span><span class="hr-hatch" id="hr-hatch">88</span></span>
+      </button>
+      <div class="hr-verdict rv d2">
+        <span class="chip" id="hr-chip" data-band="SAFE" title="SAFE still means trade with caution. No score removes market risk.">SAFE</span>
+        <span class="hr-advice" id="hr-advice">Trade with caution</span>
+      </div>
+      <p class="hr-count-ph"><span class="js-count tab">Expires in 1:52</span><button class="js-skip" type="button">Skip ahead</button></p>
+      <div class="hr-reasons-wrap rv d3">
+        <p class="hr-hint" aria-hidden="true"><span class="hr-dot"></span><span class="hr-hint-t" data-touch="Tap the score for its reasons">Hover the score for its reasons</span></p>
+        <ul class="hr-reasons" id="hr-reasons" aria-label="Reasons">
+          <li data-k="ok"><span>Liquidity $48.2M</span><i aria-hidden="true"></i></li>
+          <li data-k="ok"><span>24h volume 0.4× the reserve</span><i aria-hidden="true"></i></li>
+          <li data-k="ok"><span>Pool 3 years old</span><i aria-hidden="true"></i></li>
+        </ul>
+        <p class="hr-gloss" id="hr-gloss">SAFE still says trade with caution: no score removes market risk.</p>
+        <p class="hr-withheld">Score and advice withheld. This reading is older than 180 seconds. Fetching a fresh one.</p>
+      </div>
+      <p class="x-sr" id="hr-live" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="hr-shelf">
+    <div class="hr-meta rv d4">
+      <span>Shelf life</span>
+      <span class="js-count hr-count tab">Expires in 1:52</span>
+      <button class="js-skip hr-skip" type="button">Skip ahead</button>
+    </div>
+    <div class="hr-track" id="hr-track" role="progressbar" aria-label="Shelf life left, in seconds" aria-valuemin="0" aria-valuemax="180" aria-valuenow="112">
+      <span class="hr-ticks" aria-hidden="true"></span>
+      <span class="hr-staleband" aria-hidden="true"></span>
+      <span class="hr-fillclip"><span class="hr-fill"></span></span>
+      <span class="hr-cursor" aria-hidden="true"></span>
+      <span class="hr-gl hr-gl-top" aria-hidden="true">3:00</span>
+      <span class="hr-gl hr-gl-bot" aria-hidden="true">0:00</span>
+    </div>
+    <div class="hr-scale tab rv d4" aria-hidden="true"><span>0:00</span><span>1:00</span><span>2:00</span><span>3:00</span></div>
+    <p class="hr-note rv d4">Clock sped up 12× here. In RexCheck a reading lasts 180 seconds.</p>
+  </div>
+
+  <!-- the readings the hero cycles through: copy lives here, script only swaps it in -->
+  <ul class="hr-deck" hidden>
+    <li data-pair="WETH / USDC" data-net="Ethereum" data-score="88"><span data-k="ok">Liquidity $48.2M</span><span data-k="ok">24h volume 0.4× the reserve</span><span data-k="ok">Pool 3 years old</span></li>
+    <li data-pair="FROGE / SOL" data-net="Solana" data-score="31"><span data-k="raised">Thin liquidity: $6,240</span><span data-k="raised">Pool under an hour old: 40 min</span><span data-k="ok">24h volume 3.1× the reserve</span></li>
+    <li data-pair="KITE / WETH" data-net="Base" data-score="64"><span data-k="raised">Wash trading: 24h volume 13× the reserve</span><span data-k="ok">Liquidity $212K</span><span data-k="ok">Pool 9 days old</span></li>
+    <li data-pair="ARB / USDC" data-net="Arbitrum" data-score="91"><span data-k="ok">Liquidity $9.6M</span><span data-k="ok">24h volume 0.8× the reserve</span><span data-k="ok">Pool 2 years old</span></li>
+  </ul>
+</section>
+
+<!-- ───────── 2 · board: eight networks, one board (canvas owned by board.ts) ───────── -->
+<section id="board" data-beat="board" class="bd" data-tone="blue" aria-labelledby="board-h">
+  <div class="x-head x-head-blue">
+    <h2 class="x-h2" id="board-h"><span class="ln"><span>Eight networks.</span></span> <span class="ln"><span>One board.</span></span></h2>
+    <div class="x-aside rv d2">
+      <p class="x-lede">Each mark is a pool. Its reading flares when it arrives and cools to stale after 180 seconds.</p>
+      <a class="x-link" href="http://localhost:3000" data-action="open-board" data-local hidden>Open the live board</a>
+    </div>
+  </div>
+  <div class="bd-stage"></div>
+</section>
+
+<!-- ───────── 3 · one number, one word ───────── -->
+<section class="on" id="one-number" data-beat="one-number" data-tone="chalk" aria-labelledby="on-h">
+  <div class="x-head">
+    <h2 class="x-h2" id="on-h"><span class="ln"><span>One number, one word.</span></span></h2>
+    <p class="x-lede rv d2">Drag the scale. Three bands, three instructions, and the flags behind each.</p>
+  </div>
+
+  <div class="on-stage">
+    <div class="on-panel rv d1" id="on-panel" data-band="SAFE">
+      <span class="on-bg on-bg-d"></span><span class="on-bg on-bg-w"></span><span class="on-bg on-bg-s"></span>
+      <div class="on-top">
+        <span class="on-word" id="on-word"><span>SAFE</span></span>
+        <span class="on-range"><b>Band</b><span id="on-range">80 to 100</span></span>
+      </div>
+      <div class="on-big tab" id="on-big" aria-hidden="true">88</div>
+    </div>
+    <div class="on-side rv d2">
+      <span class="on-lbl">What RexCheck tells you</span>
+      <p class="on-say" id="on-say">Trade with caution</p>
+      <ul class="on-flags" aria-label="Flags for a pool at this score">
+        <li class="on-flag" data-f="thin"><span class="on-m"></span><span class="on-n">Thin liquidity</span><span class="on-v tab">$48.2M</span><span class="on-r">Flag under $10,000</span><span class="on-s" data-raised="Raised" data-clear="Clear">Clear</span></li>
+        <li class="on-flag" data-f="wash"><span class="on-m"></span><span class="on-n">Wash trading</span><span class="on-v tab">0.4× reserve</span><span class="on-r">Flag over 10× the reserve</span><span class="on-s" data-raised="Raised" data-clear="Clear">Clear</span></li>
+        <li class="on-flag" data-f="young"><span class="on-m"></span><span class="on-n">New pool</span><span class="on-v tab">3 years</span><span class="on-r">Flag under 1 hour old</span><span class="on-s" data-raised="Raised" data-clear="Clear">Clear</span></li>
+      </ul>
+      <p class="on-note">Illustrative pools. The score comes from an XGBoost model in 2.8 ms on average; the flags are the reasons it shows you.</p>
+    </div>
+  </div>
+
+  <div class="on-scrub rv d3">
+    <span class="on-hint" id="on-hint">Drag, or move along the scale</span>
+    <div class="on-rail" id="on-rail" role="slider" tabindex="0" aria-label="Score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="88" aria-valuetext="88, SAFE, trade with caution">
+      <div class="on-tks" id="on-tks" aria-hidden="true"></div>
+      <div class="on-thumbrun" id="on-thumbrun" aria-hidden="true"><span class="on-thumb"><b class="tab" id="on-thumbv">88</b></span></div>
+    </div>
+    <div class="on-bands" aria-hidden="true">
+      <div class="on-bd"><span>DANGER</span><em>0 to 49<span class="on-adv"> · Do not trade</span></em></div>
+      <div class="on-bw"><span>WARNING</span><em>50 to 79<span class="on-adv"> · Monitor closely</span></em></div>
+      <div class="on-bs"><span>SAFE</span><em>80 to 100<span class="on-adv"> · Trade with caution</span></em></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── 4 · agents: your agent asks before it swaps ───────── -->
+<section class="ag" id="agents" data-beat="agents" data-tone="ink" aria-labelledby="ag-h">
+  <span class="x-dots" aria-hidden="true"></span>
+  <div class="ag-grid">
+    <div class="ag-txt">
+      <h2 class="x-h2" id="ag-h"><span class="ln"><span>Your agent asks</span></span> <span class="ln"><span>before it swaps.</span></span></h2>
+      <p class="x-lede rv d2">The same readings, over MCP. A stale pool returns no score, so there is nothing to guess from.</p>
+      <ul class="ag-tools rv d3" aria-label="MCP tools">
+        <li>get_pool_status</li><li>analyze_token</li><li>list_tokens</li><li>ping</li>
+      </ul>
+      <a class="x-link rv d3" href="#check">Connect your agent</a>
+    </div>
+
+    <div class="ag-chat rv d2" role="log" aria-label="Example: a trading agent checks two pools with RexCheck">
+      <div class="ag-chat-head"><b>Trading agent</b><span class="ag-conn">rexcheck · MCP</span><button class="ag-replay" type="button" id="ag-replay">Replay</button></div>
+      <div class="ag-log"><div class="ag-in" id="ag-in">
+        <p class="ag-msg ag-user" data-t="0">Swap 2 ETH into USDC on the WETH/USDC pool.</p>
+        <p class="ag-msg ag-agent" data-t="900"><span class="ag-who">Agent</span>Checking the pool with RexCheck first.</p>
+        <p class="ag-call" data-t="1500"><span class="ag-tick" aria-hidden="true"></span><b>get_pool_status</b>(address: "0x88e6…5640", network: "eth")</p>
+        <pre class="ag-json" data-t="2300" data-card="a" aria-label="Reply: fresh, SAFE, health score 88, trade with caution"><span>{</span>
+<span class="x">  <i>"freshness"</i>: <em class="ok">"fresh"</em>,</span>
+<span class="x">  <i>"expires_at"</i>: <b>"2026-12-21T12:03:00Z"</b>,</span>
+<span>  <i>"status"</i>: <em class="ok">"SAFE"</em>,</span>
+<span>  <i>"health_score"</i>: <em class="ok">88</em><s class="c">,</s></span>
+<span class="x">  <i>"recommendation"</i>: <b>"TRADE_WITH_CAUTION"</b>,</span>
+<span class="x">  <i>"flags"</i>: []</span>
+<span>}</span></pre>
+        <p class="ag-msg ag-agent" data-t="3900" data-decide="a"><span class="ag-who">Agent</span>Fresh reading: 88, SAFE, trade with caution. Swapping 2 ETH.</p>
+        <p class="ag-msg ag-user" data-t="5900">Now put 5,000 USDC into FROG on Base.</p>
+        <p class="ag-call" data-t="6800"><span class="ag-tick" aria-hidden="true"></span><b>get_pool_status</b>(address: "0x4f2a…c19e", network: "base")</p>
+        <pre class="ag-json ag-json-stale" data-t="7600" data-card="b" aria-label="Reply: stale, status unknown, health score null, recommendation null; the last valid observation, SAFE, is kept only as history"><span>{</span>
+<span class="x">  <i>"freshness"</i>: <em class="st">"stale"</em>,</span>
+<span class="x">  <i>"status"</i>: <em class="st">"UNKNOWN"</em>,</span>
+<span>  <i>"health_score"</i>: <em class="nil">null</em>,<s class="ell"> …</s></span>
+<span class="x">  <i>"recommendation"</i>: <em class="nil">null</em>,</span>
+<span class="x">  <i>"historical"</i>: { <i>"status"</i>: <b>"SAFE"</b>, … }</span>
+<span>}</span></pre>
+        <p class="ag-msg ag-agent ag-decline" data-t="9300" data-decide="b"><span class="ag-who">Agent</span>That reading is stale: no score, no advice. The old one is history, not a verdict. <em>I won’t trade</em> until RexCheck has a fresh one.</p>
+      </div></div>
+    </div>
+
+    <div class="ag-cards rv d3" aria-label="What the agent did">
+      <article class="ag-card" data-card="a" data-state="idle">
+        <p class="ag-card-pool"><b>WETH / USDC</b> · Ethereum</p>
+        <p class="ag-card-num tab">88</p>
+        <p class="ag-card-v"><span class="chip chip-sm" data-band="SAFE">SAFE</span><span class="ag-card-f">fresh · 180 s</span></p>
+        <p class="ag-card-do ag-do-yes"><i aria-hidden="true"></i>Swapped 2 ETH</p>
+      </article>
+      <article class="ag-card ag-card-stale" data-card="b" data-state="idle">
+        <p class="ag-card-pool"><b>FROG / WETH</b> · Base</p>
+        <p class="ag-card-num tab"><span class="ag-hatch" aria-hidden="true"></span></p>
+        <p class="ag-card-v"><span class="chip chip-sm" data-band="STALE">STALE</span><span class="ag-card-f">expired 41 s ago</span></p>
+        <p class="ag-card-do ag-do-no"><i aria-hidden="true"></i>Declined. No current reading</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── 5 · token: every pool for a token ───────── -->
+<section class="tk" id="token" data-beat="token" data-tone="chalk" aria-labelledby="tk-h">
+  <div class="tk-grid">
+    <div class="tk-left">
+      <h2 class="x-h2" id="tk-h"><span class="ln"><span>Every pool</span></span> <span class="ln"><span>for a token.</span></span></h2>
+      <p class="x-lede rv d2">Search a symbol. Only current readings count toward its verdict.</p>
+
+      <form class="tk-search rv d2" id="tk-form" role="search" autocomplete="off">
+        <label class="tk-label" for="tk-q">Token symbol</label>
+        <div class="tk-field">
+          <svg class="tk-glass" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>
+          <input id="tk-q" name="symbol" type="search" inputmode="search" enterkeyhint="search" spellcheck="false" autocapitalize="characters" maxlength="20" value="PEPE"
+            role="combobox" aria-expanded="false" aria-controls="tk-list" aria-autocomplete="list" aria-describedby="tk-msg">
+          <kbd class="tk-kbd" aria-hidden="true">↵</kbd>
+          <ul class="tk-list" id="tk-list" role="listbox" aria-label="Tracked symbols" hidden>
+            <li role="option" id="tk-o-pepe" data-sym="PEPE"><b>PEPE</b><span>7 pools · 6 networks</span></li>
+            <li role="option" id="tk-o-weth" data-sym="WETH"><b>WETH</b><span>8 pools · 8 networks</span></li>
+            <li role="option" id="tk-o-jup" data-sym="JUP"><b>JUP</b><span>3 pools · Solana</span></li>
+            <li role="option" id="tk-o-bonk" data-sym="BONK"><b>BONK</b><span>4 pools · 2 networks</span></li>
+            <li role="option" id="tk-o-arb" data-sym="ARB"><b>ARB</b><span>5 pools · 3 networks</span></li>
+            <li role="option" id="tk-o-usdc" data-sym="USDC"><b>USDC</b><span>8 pools · 8 networks</span></li>
+          </ul>
+        </div>
+        <p class="tk-try"><span>Try</span><button type="button" data-sym="PEPE">PEPE</button><button type="button" data-sym="WETH">WETH</button><button type="button" data-sym="JUP">JUP</button></p>
+        <p class="tk-msg" id="tk-msg" aria-live="polite"><span class="tk-msg-ok x-sr"><b class="tk-msg-sym">PEPE</b>: <b class="tk-msg-n">7</b> pools, <b class="tk-msg-e">5</b> with a current reading.</span><span class="tk-msg-none" hidden>RexCheck hasn’t seen a pool for “<b class="tk-msg-q"></b>”. Symbols are search terms; try PEPE, WETH or JUP.</span></p>
+      </form>
+
+      <div class="tk-sum rv d3" id="tk-sum" data-coverage="partial">
+        <p class="tk-led" id="tk-led"><i class="tk-led-m" aria-hidden="true"></i><span class="tk-led-t">Stale pools never enter the average.</span><span class="tk-led-bar" aria-hidden="true"><span></span></span></p>
+        <p class="tk-sum-lbl"><span class="tk-sum-cur">Average of current readings</span><span class="tk-sum-none">No current reading</span></p>
+        <div class="tk-sum-row">
+          <span class="tk-avg tab" id="tk-avg">71</span>
+          <span class="tk-sum-v">
+            <span class="chip" id="tk-chip" data-band="WARNING">WARNING</span>
+            <span class="tk-adv" id="tk-adv">Monitor closely</span>
+            <span class="tk-adv-none">Stale pools never enter the average.</span>
+          </span>
+        </div>
+        <div class="tk-range" aria-hidden="true">
+          <span class="tk-range-band"></span>
+          <span class="tk-span" id="tk-span"></span>
+          <span class="tk-avgtick" id="tk-avgtick"></span>
+        </div>
+        <dl class="tk-mm tab">
+          <div><dt>Min</dt><dd id="tk-min">48</dd></div>
+          <div><dt>Avg</dt><dd id="tk-avgv">71</dd></div>
+          <div><dt>Max</dt><dd id="tk-max">92</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <div class="tk-sheet rv d2" id="tk-sheet" aria-labelledby="tk-sym">
+      <div class="tk-sheet-head">
+        <div class="tk-symrow">
+          <h3 class="tk-sym" id="tk-sym"><span class="tk-last-lbl">Last search: </span><span id="tk-sym-t">PEPE</span></h3>
+          <span class="tk-match">symbol search · matches base or quote</span>
+          <span class="tk-cov" id="tk-cov" data-coverage="partial">Coverage <b id="tk-cov-v">partial</b></span>
+        </div>
+        <dl class="tk-stats tab">
+          <div><dt>Pools</dt><dd id="tk-pools">7</dd></div>
+          <div><dt>Eligible</dt><dd id="tk-elig">5</dd></div>
+          <div><dt>Excluded · stale</dt><dd id="tk-excl">2</dd></div>
+          <div class="tk-segwrap"><dt>Networks · current</dt><dd id="tk-nets">5</dd></div>
+        </dl>
+        <div class="tk-seg" id="tk-seg" aria-hidden="true"></div>
+      </div>
+      <div class="tk-table" role="table" aria-label="Pools for this symbol">
+        <div class="tk-row tk-th" role="row">
+          <span role="columnheader">Pair</span>
+          <span role="columnheader">Network</span>
+          <span role="columnheader" class="tk-c-addr">Pool</span>
+          <span role="columnheader" class="tk-c-score">Score</span>
+          <span role="columnheader" class="tk-c-life">Shelf life</span>
+        </div>
+        <div class="tk-rows" id="tk-rows" role="rowgroup"></div>
+      </div>
+      <button class="tk-more" id="tk-more" type="button" aria-expanded="false" aria-controls="tk-rows" hidden data-show="Show stale pools" data-hide="Hide stale pools" data-all="Show all {n} pools" data-fewer="Show fewer pools">Show stale pools</button>
+      <template id="tk-row-t">
+        <div class="tk-row" role="row" data-fresh="1">
+          <span class="tk-pair" role="cell"></span>
+          <span class="tk-net" role="cell"></span>
+          <span class="tk-addr tk-c-addr" role="cell"></span>
+          <span class="tk-score tk-c-score" role="cell"><i class="tk-sq" aria-hidden="true"></i><b class="tab"></b><small class="tk-last">last <span></span></small></span>
+          <span class="tk-life tk-c-life" role="cell"><span class="tk-bar" aria-hidden="true"><span class="tk-barfill"></span></span><span class="tk-rem tab"></span><span class="tk-stale">Stale · excluded</span></span>
+        </div>
+      </template>
+      <p class="tk-foot">Illustrative pools, clock sped up 4×. Counts follow RexCheck’s <code>analyze_token</code>: a pool past its 180 seconds leaves the average until a fresh reading arrives.</p>
+      <noscript><p class="tk-foot">Turn on JavaScript to search tokens.</p></noscript>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── 6 · check a pool ───────── -->
+<section class="ck" id="check" data-beat="check" data-tone="blue" aria-labelledby="ck-h">
+  <span class="x-dots" aria-hidden="true"></span>
+  <div class="ck-grid">
+    <div class="ck-main">
+      <div class="ck-head">
+        <h2 class="x-h2" id="ck-h"><span class="ln"><span>Check a pool.</span></span></h2>
+        <p class="x-lede rv d2">Paste an address, pick a network. You get a reading and how long it’s good for.</p>
+      </div>
+
+      <form class="ck-form rv d2" id="ck-form" novalidate>
+        <div class="ck-f ck-f-addr">
+          <label for="ck-addr">Pool address</label>
+          <input id="ck-addr" name="address" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="0x… or a Solana address" aria-describedby="ck-err" required>
+        </div>
+        <div class="ck-f ck-f-net">
+          <label for="ck-net">Network</label>
+          <span class="ck-sel">
+            <select id="ck-net" name="network">
+              <option value="eth">Ethereum</option>
+              <option value="solana">Solana</option>
+              <option value="base">Base</option>
+              <option value="arbitrum">Arbitrum</option>
+              <option value="polygon_pos">Polygon</option>
+              <option value="bsc">BNB Chain</option>
+              <option value="avax">Avalanche</option>
+              <option value="optimism">Optimism</option>
+            </select>
+          </span>
+        </div>
+        <button class="btn btn-chalk ck-go" type="submit" data-magnetic>Check pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
+        <p class="ck-err" id="ck-err" aria-live="polite">
+          <span data-err="empty" hidden>Paste a pool address first.</span>
+          <span data-err="evm" hidden>A pool on <b class="ck-err-net">Ethereum</b> starts with 0x and has 40 more letters and digits.</span>
+          <span data-err="sol" hidden>A Solana pool address has 32 to 44 letters and digits, with no 0x.</span>
+          <span data-err="mismatch" hidden>That looks like an EVM address. Pick the network the pool lives on.</span>
+        </p>
+        <p class="ck-example">No address handy? <button type="button" id="ck-example" data-addr="0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640" data-net="eth">Use an example</button></p>
+      </form>
+
+      <article class="ck-card rv d3" id="ck-card" data-state="empty" aria-labelledby="ck-card-h">
+        <h3 class="x-sr" id="ck-card-h">Your reading</h3>
+        <div class="ck-empty">
+          <p class="ck-res-pool"><b>WETH / USDC</b><span class="ck-dot" aria-hidden="true"></span><span>Ethereum</span><code>sample · expired</code></p>
+          <div class="ck-res-main">
+            <p class="ck-score tab" aria-hidden="true"><span class="ck-hatchnum">88</span></p>
+            <div class="ck-res-v">
+              <span class="chip" data-band="STALE">STALE</span>
+              <p class="ck-withheld">No score, no advice. A reading is good for 180 seconds.</p>
+            </div>
+          </div>
+          <div class="ck-life">
+            <span class="ck-bar" aria-hidden="true"></span>
+            <p class="ck-life-row"><span class="ck-left tab">Stale for <span id="ck-stalefor">0:41</span></span><button type="button" class="ck-again" id="ck-sample">Check it again</button></p>
+          </div>
+        </div>
+        <div class="ck-scan" aria-hidden="true">
+          <span class="ck-scanline"><span></span></span>
+          <ol class="ck-steps">
+            <li>Finding the pool on <b class="ck-scan-net">Ethereum</b></li>
+            <li>Reading liquidity and 24h volume</li>
+            <li>Scoring with the model</li>
+          </ol>
+        </div>
+        <div class="ck-res">
+          <p class="ck-res-pool"><b id="ck-pair">WETH / USDC</b><span class="ck-dot" aria-hidden="true"></span><span id="ck-netname">Ethereum</span><code id="ck-short">0x88e6…5640</code></p>
+          <div class="ck-res-main">
+            <p class="ck-score tab"><span class="ck-solid" id="ck-score">88</span><span class="ck-hatchnum" aria-hidden="true">––</span></p>
+            <div class="ck-res-v">
+              <span class="chip" id="ck-chip" data-band="SAFE">SAFE</span>
+              <p class="ck-adv" id="ck-adv">Trade with caution</p>
+              <p class="ck-withheld">Withheld. This reading is older than 180 seconds.</p>
+            </div>
+          </div>
+          <ul class="ck-flags" aria-label="Flags">
+            <li data-f="thin"><i aria-hidden="true"></i><span>Thin liquidity</span><b class="tab"></b></li>
+            <li data-f="wash"><i aria-hidden="true"></i><span>Wash trading</span><b class="tab"></b></li>
+            <li data-f="young"><i aria-hidden="true"></i><span>New pool</span><b class="tab"></b></li>
+          </ul>
+          <div class="ck-life">
+            <span class="ck-bar" aria-hidden="true"><span class="ck-barfill" id="ck-barfill"></span></span>
+            <p class="ck-life-row"><span class="ck-left tab" id="ck-left">Expires in 3:00</span><button type="button" class="ck-again" id="ck-again">Check again</button></p>
+          </div>
+        </div>
+        <p class="x-sr" id="ck-live" aria-live="polite"></p>
+      </article>
+      <p class="ck-quiet rv d4">This showcase simulates the lookup with illustrative pools.<span data-public> <a href="https://github.com/Mizore66/RexCheck/blob/master/RUNNING.md" data-action="run-it">Run RexCheck yourself</a> for real readings.</span><span data-local hidden> <a href="http://localhost:3000" data-action="open-board">Open the live board</a> for real readings.</span></p>
+    </div>
+
+    <aside class="ck-agent rv d3" id="connect" aria-labelledby="ck-agent-h">
+      <h3 class="ck-agent-h" id="ck-agent-h">Connect your agent</h3>
+      <p class="ck-agent-p">Add RexCheck to Claude Desktop or Cursor. Your agent gets the same readings, and “no data” when there is no current one.</p>
+      <pre class="ck-cfg" id="ck-cfg" tabindex="0" aria-label="MCP server config"><code><span class="l">{</span><span class="l">&nbsp;&nbsp;<i>"mcpServers"</i>: {</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;<i>"rexcheck"</i>: {</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<i>"command"</i>: <b>"node"</b>,</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<i>"args"</i>: [</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>"/path/to/RexCheck/mcp_server/index.js"</b></span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;],</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<i>"env"</i>: {</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<i>"RAILS_API_URL"</i>: <b>"http://localhost:3000"</b></span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="l">&nbsp;&nbsp;&nbsp;&nbsp;}</span><span class="l">&nbsp;&nbsp;}</span><span class="l">}</span></code></pre>
+      <div class="ck-agent-row">
+        <button class="btn btn-signal ck-copy" type="button" data-action="connect-agent"><span class="ck-copy-t" data-done="Copied to clipboard" data-fail="Select the config and copy it">Copy MCP config</span></button>
+        <span class="ck-tools">get_pool_status · analyze_token · list_tokens</span>
+      </div>
+    </aside>
+  </div>
+</section>
+
+</main>
+
+<!-- ───────── footer ───────── -->
+<footer class="ft" data-tone="ink">
+  <span class="x-dots" aria-hidden="true"></span>
+  <div class="ft-top">
+    <p class="ft-say">Every reading expires.<br><span>Check before you swap.</span></p>
+    <nav class="ft-nav" aria-label="Footer">
+      <a href="#board">Board</a>
+      <a href="#one-number">Score</a>
+      <a href="#agents">Agents</a>
+      <a href="#token">Tokens</a>
+      <a href="https://github.com/Mizore66/RexCheck/blob/master/RUNNING.md" data-action="run-it">Run it yourself</a>
+    </nav>
+    <a class="btn btn-chalk ft-board" href="#check" data-action="check-pool" data-magnetic>Check a pool<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+  </div>
+  <div class="ft-word" id="ft-word" aria-hidden="true">
+    <span class="ft-w ft-w-hatch">RexCheck</span>
+    <span class="ft-clip" id="ft-clip"><span class="ft-w ft-w-solid" id="ft-solid">RexCheck</span></span>
+  </div>
+  <div class="ft-base">
+    <span>RexCheck · eight networks · readings good for 180 seconds</span>
+    <span>Showcase. Pools, tickers and figures in demos are illustrative. No cookies.</span>
+  </div>
+</footer>
+
+<!-- words the script swaps in -->
+<dl class="lex" id="lex" hidden>
+  <dt>SAFE</dt><dd>Trade with caution</dd>
+  <dt>WARNING</dt><dd>Monitor closely</dd>
+  <dt>DANGER</dt><dd>Do not trade</dd>
+  <dt>STALE</dt><dd>No advice</dd>
+  <dt>expires</dt><dd>Expires in</dd>
+  <dt>expired</dt><dd>Expired</dd>
+  <dt>taking</dt><dd>Taking a reading</dd>
+  <dt>fresh</dt><dd>Fresh reading</dd>
+  <dt>raised</dt><dd>Raised</dd>
+  <dt>clear</dt><dd>Clear</dd>
+  <dt>minute</dt><dd>One minute left on this reading.</dd>
+  <dt>stale-check</dt><dd>This reading is stale. Score and advice withheld. Check again for a fresh one.</dd>
+  <dt>stale-hero</dt><dd>reading is stale. Score and advice withheld.</dd>
+  <dt>good-for</dt><dd>Current for 180 seconds.</dd>
+  <dt>tk-next</dt><dd>Next to expire:</dd>
+  <dt>tk-in</dt><dd>in</dd>
+  <dt>tk-gone</dt><dd>went stale and left the average.</dd>
+  <dt>tk-back</dt><dd>is fresh again and rejoins the average.</dd>
+  <dt>tk-none</dt><dd>No current reading left. The verdict is withheld.</dd>
+</dl>
+</body>
+</html>
