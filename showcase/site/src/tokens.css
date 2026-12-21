@@ -1,0 +1,61 @@
+/* RexCheck · Shelf Life design tokens. Shared with the board agent (board.css). */
+:root {
+  /* colour fields */
+  --signal: #1F2BDB;        /* Klein-blue Signal field */
+  --signal-hi: #2A37F0;
+  --signal-lo: #1823BF;     /* pressed / deeper step on blue */
+  --chalk: #ECEEF6;         /* chalk ground */
+  --sheet: #FFFFFF;         /* flat sheets on chalk */
+  --ink: #0D1240;           /* ink navy */
+  --ink-2: #151B52;         /* a raised flat sheet on ink */
+  --ink-3: #0A0E33;         /* a recessed well on ink (code) */
+
+  /* verdicts only, never decoration */
+  --jade: #14B886;          /* SAFE */
+  --saffron: #F4B400;       /* WARNING */
+  --verm: #FF4B2B;          /* DANGER */
+  --haze: #8D93BD;          /* STALE / unknown */
+  --haze-lo: #BEC2DC;
+  /* verdict colours safe for small text on chalk / white */
+  --jade-t: #0A7553;
+  --saffron-t: #7A5600;
+  --verm-t: #BF2E0E;
+
+  /* text */
+  --on-blue: rgba(255, 255, 255, .8);     /* secondary text on Signal */
+  --on-blue-3: rgba(255, 255, 255, .62);  /* tertiary on Signal, large or decorative only */
+  --on-ink: rgba(236, 238, 246, .74);     /* secondary text on ink */
+  --text-2: #3B4170;                      /* secondary text on chalk */
+  --text-3: #4A507F;                      /* small print on chalk */
+
+  /* hairlines */
+  --line: rgba(13, 18, 64, .14);
+  --line-2: rgba(13, 18, 64, .24);
+  --line-blue: rgba(255, 255, 255, .24);
+  --line-ink: rgba(236, 238, 246, .13);
+
+  /* stale is always a diagonal hatch */
+  --hatch-blue: repeating-linear-gradient(135deg, rgba(255, 255, 255, .55) 0 2px, transparent 2px 7px);
+  --hatch-ink: repeating-linear-gradient(135deg, rgba(141, 147, 189, .7) 0 2px, transparent 2px 7px);
+  --hatch-chalk: repeating-linear-gradient(135deg, var(--haze) 0 2px, transparent 2px 6px);
+  --hatch-chip: repeating-linear-gradient(135deg, var(--haze) 0 5px, var(--haze-lo) 5px 10px);
+
+  /* type */
+  --font-sans: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --wide: 125%;             /* Archivo expanded: numerals, verdict words, headlines */
+
+  /* layout */
+  --pad: 48px;
+  --header: 58px;
+  --radius: 2px;
+
+  /* motion */
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --ease-io: cubic-bezier(.65, 0, .35, 1);
+  --shelf-s: 180;           /* a reading's shelf life in the product, seconds */
+}
+
+@media (max-width: 720px) {
+  :root { --pad: 22px; }
+}

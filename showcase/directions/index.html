@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RexCheck directions</title>
+<style>
+  :root { --ink:#0D1240; --ground:#ECEEF6; --signal:#1F2BDB; --line:#c9cde3; }
+  * { box-sizing:border-box; margin:0; }
+  body { font:14px/1.4 system-ui, sans-serif; background:var(--ground); color:var(--ink); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header strong { margin-right:auto; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { border:0; background:transparent; padding:7px 12px; font:inherit; color:inherit; cursor:pointer; }
+  .seg button[aria-pressed="true"] { background:var(--signal); color:#fff; }
+  .seg button:focus-visible { outline:2px solid var(--signal); outline-offset:-2px; }
+  main { flex:1; display:grid; place-items:center; padding:16px; overflow:auto; }
+  iframe { border:0; background:#fff; box-shadow:0 0 0 1px var(--line); width:100%; height:100%; transition:width .3s, height .3s; }
+  main.phone iframe { width:390px; height:844px; max-height:100%; border-radius:24px; }
+  a { color:var(--signal); }
+</style>
+</head>
+<body>
+<header>
+  <strong>RexCheck · three directions</strong>
+  <div class="seg" role="group" aria-label="Direction">
+    <button data-d="shelf-life" aria-pressed="true">A · Shelf Life</button>
+    <button data-d="inspection-tag" aria-pressed="false">B · Inspection Tag</button>
+    <button data-d="live-field" aria-pressed="false">C · Live Field</button>
+  </div>
+  <div class="seg" role="group" aria-label="Device">
+    <button data-v="desktop" aria-pressed="true">Desktop</button>
+    <button data-v="phone" aria-pressed="false">Phone</button>
+  </div>
+  <a id="open" href="shelf-life.html" target="_blank">Open full screen</a>
+</header>
+<main><iframe id="f" src="shelf-life.html" title="Direction study"></iframe></main>
+<script>
+  const f = document.getElementById('f'), open = document.getElementById('open'), main = document.querySelector('main');
+  document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-d]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    f.src = open.href = b.dataset.d + '.html';
+  });
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    main.classList.toggle('phone', b.dataset.v === 'phone');
+  });
+</script>
+</body>
+</html>

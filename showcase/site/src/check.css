@@ -1,0 +1,194 @@
+/* Beat 6 · check a pool (ck-). The action, on the Signal field. */
+.ck {
+  height: 100vh; height: 100svh; min-height: 680px; max-height: 1100px;
+  padding: calc(var(--header) + 34px) var(--pad) 32px; display: grid;
+}
+.ck::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(to right, rgba(255, 255, 255, .055) 1px, transparent 1px);
+  background-size: calc((100% - 2 * var(--pad)) / 12) 100%; background-position: var(--pad) 0;
+  -webkit-mask: linear-gradient(to bottom, transparent 58px, #000 160px, #000 80%, transparent);
+  mask: linear-gradient(to bottom, transparent 58px, #000 160px, #000 80%, transparent);
+}
+.ck-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 7.3fr) minmax(0, 4.7fr); column-gap: 48px; min-height: 0; }
+.ck-main { display: flex; flex-direction: column; min-height: 0; }
+.ck-head { display: flex; flex-direction: column; gap: 12px; }
+.ck-head .x-lede { max-width: 52ch; }
+
+/* form */
+.ck-form { display: grid; grid-template-columns: minmax(0, 1fr) 190px auto; column-gap: 12px; align-items: end; margin-top: 26px; }
+.ck-f label { display: block; font-size: 13px; font-weight: 600; color: var(--on-blue); margin-bottom: 8px; }
+.ck-f input, .ck-f select {
+  width: 100%; height: 52px; border: 0; border-radius: var(--radius); background: var(--sheet); color: var(--ink);
+  padding: 0 14px; outline: none;
+}
+.ck-f input { font-family: var(--font-mono); font-size: 14px; }
+.ck-f input::placeholder { color: #6A6F96; }
+.ck-f input:focus-visible, .ck-f select:focus-visible { box-shadow: 0 0 0 2px var(--signal), 0 0 0 4px #fff; }
+.ck-f input[aria-invalid="true"] { box-shadow: inset 4px 0 0 var(--verm); }
+.ck-f input[aria-invalid="true"]:focus-visible { box-shadow: inset 4px 0 0 var(--verm), 0 0 0 2px var(--signal), 0 0 0 4px #fff; }
+.ck-sel { position: relative; display: block; }
+.ck-sel select { appearance: none; -webkit-appearance: none; font-size: 15px; font-weight: 600; padding-right: 38px; cursor: pointer; }
+.ck-sel::after { content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; border-right: 1.7px solid var(--ink); border-bottom: 1.7px solid var(--ink); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.ck-go { height: 52px; padding: 0 22px; font-size: 15.5px; }
+.ck-err { grid-column: 1 / 3; min-height: 22px; margin-top: 10px; font-size: 14px; color: #fff; display: flex; align-items: center; }
+.ck-err span:not([hidden]) { display: inline-flex; align-items: center; gap: 9px; }
+.ck-err span::before { content: ""; width: 9px; height: 9px; background: var(--verm); flex: none; }
+.ck-err b { font-weight: 650; }
+.ck-example { grid-column: 3; justify-self: end; margin-top: 10px; font-size: 13.5px; color: var(--on-blue); white-space: nowrap; }
+.ck-example button { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
+
+/* reading card: one height for every state, so nothing jumps */
+.ck-card { position: relative; margin-top: 14px; flex: 1; min-height: 280px; max-height: 360px; background: var(--chalk); color: var(--ink); border-radius: var(--radius); overflow: hidden; }
+.ck-empty, .ck-scan, .ck-res { position: absolute; inset: 0; transition: opacity .45s ease; }
+.ck-scan, .ck-res { opacity: 0; pointer-events: none; }
+.ck-card[data-state="scanning"] .ck-empty, .ck-card[data-state="success"] .ck-empty, .ck-card[data-state="stale"] .ck-empty { opacity: 0; pointer-events: none; }
+.ck-card[data-state="scanning"] .ck-scan { opacity: 1; }
+.ck-card[data-state="success"] .ck-res, .ck-card[data-state="stale"] .ck-res { opacity: 1; pointer-events: auto; }
+
+/* empty: an expired sample reading, so the shelf life is on stage before any input */
+.ck-empty .ck-hatchnum { opacity: 1; }
+.ck-empty .ck-withheld { display: block; }
+.ck-empty .ck-bar { background: var(--hatch-chalk); height: 7px; }
+.ck-empty .ck-again { color: var(--ink); }
+.ck-empty .ck-res-pool code { color: var(--text-2); }
+
+.ck-scan { padding: 28px 32px; }
+.ck-scanline { display: block; position: relative; height: 3px; background: var(--line); overflow: hidden; }
+.ck-scanline span { position: absolute; inset: 0; background: var(--signal); transform: translateX(-100%); }
+.ck-card[data-state="scanning"] .ck-scanline span { animation: ck-scan 1.9s var(--ease-io) forwards; }
+@keyframes ck-scan { to { transform: none; } }
+.ck-steps { margin-top: 26px; display: grid; gap: 14px; font-family: var(--font-mono); font-size: 14px; color: var(--text-2); }
+.ck-steps li { display: flex; align-items: center; gap: 12px; transition: opacity .3s, transform .4s var(--ease); }
+.js .ck-steps li { opacity: 0; transform: translateY(4px); }
+.ck-steps li::before { content: ""; width: 9px; height: 9px; border: 1.5px solid var(--haze); flex: none; transition: background-color .2s, border-color .2s; }
+.js .ck-steps li.is-on { opacity: 1; transform: none; }
+.ck-steps li.done::before { background: var(--ink); border-color: var(--ink); }
+.ck-steps b { font-weight: 500; color: var(--ink); }
+
+.ck-res, .ck-empty { display: grid; grid-template-rows: auto 1fr auto auto; padding: 22px 28px 18px; }
+.ck-empty { grid-template-rows: auto 1fr auto; }
+.ck-res-pool { display: flex; align-items: center; gap: 10px; font-size: 14.5px; color: var(--text-2); }
+.ck-res-pool b { color: var(--ink); font-weight: 650; }
+.ck-dot { width: 4px; height: 4px; background: currentColor; border-radius: 50%; }
+.ck-res-pool code { margin-left: auto; font-size: 12.5px; color: var(--text-3); }
+.ck-res-main { display: flex; align-items: center; gap: 30px; min-height: 0; }
+.ck-score { display: grid; font-weight: 900; font-stretch: var(--wide); font-size: clamp(88px, 15vh, 132px); line-height: .8; letter-spacing: -.045em; margin-left: -.03em; min-width: 2.1ch; }
+.ck-score > span { grid-area: 1 / 1; transition: opacity .4s; }
+.ck-hatchnum { opacity: 0; color: transparent; background: repeating-linear-gradient(135deg, var(--ink) 0 .045em, transparent .045em .11em); -webkit-background-clip: text; background-clip: text; }
+.ck-res-v { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; position: relative; }
+.ck-adv { font-size: 24px; font-weight: 650; letter-spacing: -.01em; }
+.ck-withheld { display: none; font-size: 15px; color: var(--text-2); max-width: 26ch; }
+.ck-card[data-state="stale"] .ck-solid { opacity: 0; }
+.ck-card[data-state="stale"] .ck-hatchnum { opacity: 1; }
+.ck-card[data-state="stale"] .ck-adv { display: none; }
+.ck-card[data-state="stale"] .ck-withheld { display: block; }
+.ck-flags { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line-2); }
+.ck-flags li { display: grid; grid-template-columns: 12px 1fr; column-gap: 10px; align-items: center; padding: 10px 12px 10px 0; font-size: 14px; }
+.ck-flags li + li { padding-left: 14px; border-left: 1px solid var(--line); }
+.ck-flags i { width: 10px; height: 10px; border: 1.5px solid var(--haze); grid-row: 1 / span 2; }
+.ck-flags li[data-on="1"] i { background: var(--flagc, var(--verm)); border-color: var(--flagc, var(--verm)); }
+.ck-flags li[data-on="1"] span { font-weight: 650; }
+.ck-flags b { grid-column: 2; font-size: 13px; font-weight: 500; color: var(--text-3); }
+.ck-card[data-state="stale"] .ck-flags { opacity: .35; }
+.ck-life { border-top: 1px solid var(--line-2); padding-top: 12px; }
+.ck-bar { display: block; position: relative; height: 3px; background: var(--line); overflow: hidden; }
+.ck-barfill { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(var(--p, 1)); transition: transform .25s linear; }
+.ck-card[data-state="stale"] .ck-bar { background: var(--hatch-chalk); height: 7px; }
+.ck-card[data-state="stale"] .ck-barfill { opacity: 0; }
+.ck-life-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 14px; }
+.ck-left { font-weight: 650; }
+.ck-again { font-weight: 600; font-size: 14px; padding: 8px 0; margin-block: -8px; text-decoration: underline; text-underline-offset: 3px; color: var(--signal); }
+.ck-card[data-state="stale"] .ck-again { color: var(--ink); }
+.ck-res.arrive .ck-score, .ck-res.arrive .ck-res-v, .ck-res.arrive .ck-flags li { animation: ck-up .6s var(--ease) both; }
+.ck-res.arrive .ck-res-v { animation-delay: .08s; }
+.ck-res.arrive .ck-flags li:nth-child(1) { animation-delay: .14s; } .ck-res.arrive .ck-flags li:nth-child(2) { animation-delay: .19s; } .ck-res.arrive .ck-flags li:nth-child(3) { animation-delay: .24s; }
+@keyframes ck-up { from { opacity: 0; transform: translateY(8px); } }
+
+.ck-quiet { margin-top: 12px; font-size: 13px; color: var(--on-blue); }
+.ck-quiet a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* connect your agent: a flat ink sheet */
+.ck-agent { align-self: center; background: var(--ink); color: var(--chalk); border-radius: var(--radius); padding: 28px 28px 24px; }
+.ck-agent-h { font-weight: 820; font-stretch: var(--wide); font-size: 24px; letter-spacing: -.02em; line-height: 1.1; }
+.ck-agent-p { margin-top: 10px; font-size: 15px; color: var(--on-ink); max-width: 36ch; }
+.ck-cfg { margin-top: 20px; padding: 16px 18px; background: var(--ink-3); border: 1px solid var(--line-ink); border-radius: var(--radius); font-size: 12.5px; line-height: 1.6; color: var(--on-ink); overflow-x: auto; white-space: pre; }
+.ck-cfg .l { display: block; }
+.ck-cfg i { font-style: normal; color: var(--on-ink); }
+.ck-cfg b { font-weight: 400; color: var(--chalk); }
+.ck-agent-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin-top: 18px; }
+.ck-copy { min-width: 190px; }
+.ck-copy.done { background: var(--jade); color: var(--ink); }
+.ck-copy.done::before { background: var(--jade); }
+.ck-tools { font-family: var(--font-mono); font-size: 11.5px; color: var(--on-ink); }
+
+@media (min-width: 721px) and (max-height: 700px) {
+  .ck { padding-top: calc(var(--header) + 22px); padding-bottom: 22px; }
+  .ck-form { margin-top: 16px; }
+  .ck-card { min-height: 250px; }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  /* tablet: the form across the top, the reading and the agent sheet side by side, one screen */
+  .ck { max-height: none; padding-top: calc(var(--header) + 30px); padding-bottom: 28px; }
+  .ck-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 24px; align-content: start; }
+  .ck-main { display: contents; }
+  .ck-head { grid-column: 1 / -1; grid-row: 1; }
+  .ck-form { grid-column: 1 / -1; grid-row: 2; margin-top: 22px; }
+  .ck-head .x-lede { max-width: none; }
+  .ck-card { grid-column: 1; grid-row: 3; flex: none; height: auto; min-height: 380px; max-height: none; margin-top: 18px; }
+  .ck-agent { grid-column: 2; grid-row: 3; align-self: stretch; margin-top: 18px; padding: 24px 20px 20px; display: flex; flex-direction: column; }
+  .ck-quiet { grid-column: 1 / -1; grid-row: 4; }
+  .ck-cfg { font-size: 11px; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; margin-top: 16px; }
+  .ck-cfg .l { padding-left: 10ch; text-indent: -10ch; }
+  .ck-agent-row { margin-top: auto; padding-top: 16px; }
+  .ck-copy { width: 100%; }
+  /* the reading card in a half column: phone-style stacking */
+  .ck-res, .ck-empty { padding: 18px 20px 14px; }
+  .ck-res-pool { flex-wrap: wrap; row-gap: 2px; }
+  .ck-res-pool code { margin-left: 0; flex-basis: 100%; }
+  .ck-res-main { flex-direction: column; align-items: flex-start; justify-content: center; gap: 20px; }
+  .ck-score { font-size: 136px; }
+  .ck-adv { font-size: 18px; }
+  .ck-flags { grid-template-columns: 1fr; }
+  .ck-flags li { grid-template-columns: 12px 1fr auto; padding: 7px 0; }
+  .ck-flags li + li { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .ck-flags i { grid-row: 1; }
+  .ck-flags b { grid-column: 3; }
+}
+
+@media (max-width: 720px) {
+  .ck::after { display: none; }
+  .ck { height: auto; max-height: none; min-height: 100svh; padding: calc(var(--header) + 26px) var(--pad) 32px; }
+  .ck-grid { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+  .ck-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .ck-head .x-lede { text-align: left; }
+  /* the form and the reading fit the first screen; the agent sheet follows */
+  .ck-form { grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 12px; margin-top: 18px; }
+  .ck-f-addr { grid-column: 1 / -1; }
+  .ck-f input { font-size: 16px; }   /* 16px stops iOS zooming on focus */
+  .ck-sel select { font-size: 16px; }
+  .ck-go { padding: 0 18px; }
+  .ck-err { grid-column: 1 / -1; margin-top: 0; min-height: 0; }
+  .ck-err:empty, .ck-err:not(:has(span:not([hidden]))) { display: none; }
+  .ck-example { display: none; }   /* the sample card's "Check it again" runs the example */
+  .ck-card { flex: none; height: 296px; min-height: 0; max-height: none; margin-top: 16px; }
+  .ck-scan { padding: 22px; }
+  .ck-steps { font-size: 13px; }
+  .ck-res, .ck-empty { padding: 16px 18px 12px; }
+  .ck-res-pool { flex-wrap: wrap; row-gap: 2px; font-size: 14px; }
+  .ck-res-pool code { margin-left: 0; flex-basis: 100%; }
+  .ck-res-main { gap: 18px; }
+  .ck-score { font-size: 88px; }
+  .ck-adv { font-size: 18px; }
+  .ck-withheld { font-size: 14px; }
+  .ck-flags { grid-template-columns: 1fr; }
+  .ck-flags li { grid-template-columns: 12px 1fr auto; padding: 7px 0; }
+  .ck-flags li + li { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .ck-flags i { grid-row: 1; }
+  .ck-flags b { grid-column: 3; }
+  .ck-again { padding: 12px 0; margin-block: -12px; }
+  .ck-agent { padding: 22px 18px 20px; }
+  .ck-cfg { font-size: 11px; padding: 14px 12px; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; max-height: 150px; overflow-y: auto; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .ck-cfg .l { padding-left: 10ch; text-indent: -10ch; }
+  .ck-copy { width: 100%; height: 48px; }
+}
