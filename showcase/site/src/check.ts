@@ -10,7 +10,7 @@ const PAIRS: Record<string, string[]> = {
   arbitrum: ["ARB / USDC", "GMX / WETH", "MAGIC / WETH", "PENDLE / WETH"],
   polygon_pos: ["POL / USDC", "QUICK / WETH", "AAVE / WETH", "LINK / POL"],
   bsc: ["CAKE / WBNB", "XVS / USDT", "FLOKI / WBNB", "BAKE / WBNB"],
-  avax: ["JOE / WAVAX", "COQ / WAVAX", "QI / USDC", "PNG / WAVAX"],
+  avalanche: ["JOE / WAVAX", "COQ / WAVAX", "QI / USDC", "PNG / WAVAX"],
   optimism: ["OP / USDC", "VELO / WETH", "SNX / WETH", "WLD / WETH"],
 };
 const EXAMPLE = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";

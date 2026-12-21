@@ -7,7 +7,7 @@ import { $, $$, BAND_VAR, advice, band, easeOut, fmt, hash, lex, reducedMotion, 
  */
 const NET: Record<string, string> = {
   eth: "Ethereum", solana: "Solana", base: "Base", arbitrum: "Arbitrum",
-  polygon_pos: "Polygon", bsc: "BNB Chain", avax: "Avalanche", optimism: "Optimism",
+  polygon_pos: "Polygon", bsc: "BNB Chain", avalanche: "Avalanche", optimism: "Optimism",
 };
 
 // [pair, network, score, seconds left (or -1 for stale), refreshes after expiry]
@@ -21,7 +21,7 @@ const TOKENS: Record<string, Seed[]> = {
   WETH: [
     ["WETH / USDT", "arbitrum", 91, 131], ["WETH / USDC", "eth", 88, 27], ["WETH / USDC", "base", 86, 164],
     ["WETH / USDC", "optimism", 84, 77], ["WETH / SOL", "solana", 80, 112], ["WETH / USDC", "polygon_pos", 79, 49],
-    ["WETH / USDC", "avax", 77, 151], ["WETH / USDT", "bsc", 72, 88],
+    ["WETH / USDC", "avalanche", 77, 151], ["WETH / USDT", "bsc", 72, 88],
   ],
   JUP: [
     ["JUP / SOL", "solana", 71, -1, false], ["JUP / USDC", "solana", 66, -1, false], ["JUP / USDT", "solana", 58, -1, false],
@@ -37,7 +37,7 @@ const TOKENS: Record<string, Seed[]> = {
   USDC: [
     ["USDC / USDT", "eth", 95, 140], ["USDC / USDT", "arbitrum", 93, 66], ["USDC / DAI", "base", 92, 171],
     ["USDC / USDT", "optimism", 90, 31], ["USDC / SOL", "solana", 89, 118], ["USDC / USDT", "polygon_pos", 88, 92],
-    ["USDC / USDT", "bsc", 86, 155], ["USDC / USDT", "avax", 85, 44],
+    ["USDC / USDT", "bsc", 86, 155], ["USDC / USDT", "avalanche", 85, 44],
   ],
 };
 
