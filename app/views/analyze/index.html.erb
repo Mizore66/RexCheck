@@ -19,16 +19,20 @@
             autocomplete: "off",
             autocapitalize: "characters",
             spellcheck: false,
+            list: "tracked-symbols",
             required: true %>
+        <datalist id="tracked-symbols">
+          <% @token_suggestions.each do |token| %><option value="<%= token %>"></option><% end %>
+        </datalist>
       </div>
       <%= f.submit "Check token", name: nil, class: "btn" %>
     <% end %>
 
-    <% if @available_tokens.any? %>
-      <ul class="chips" aria-label="Tracked tokens">
-        <li class="chips__label" aria-hidden="true">Tracked:</li>
-        <% @available_tokens.each do |token| %>
-          <li><a class="chip" translate="no" href="<%= analyze_path(symbol: token) %>"<% if picked == token %> aria-current="true"<% end %>><%= token %></a></li>
+    <% if @token_shortcuts.any? %>
+      <ul class="chips" aria-label="Most tracked tokens">
+        <li class="chips__label" aria-hidden="true">Most tracked:</li>
+        <% @token_shortcuts.each do |token, pool_count| %>
+          <li><a class="chip" translate="no" href="<%= analyze_path(symbol: token) %>" title="<%= pluralize(pool_count, "tracked pool") %>"<% if picked == token.upcase %> aria-current="true"<% end %>><%= token %></a></li>
         <% end %>
       </ul>
     <% end %>
@@ -56,7 +60,7 @@
   <% elsif @not_found %>
     <section class="sheet sheet--pad" aria-live="polite">
       <h2 class="h2">No tracked pools trade <span translate="no"><%= @not_found %></span></h2>
-      <p class="lede">Check the spelling, or pick one of the tracked tokens above. A token appears here once the worker has observed a pool that trades it.</p>
+      <p class="lede">Check the spelling, or start typing in the search box to see the tracked tokens. A token appears here once the worker has observed a pool that trades it.</p>
     </section>
 
   <% else %>
