@@ -1,5 +1,7 @@
 Rails.application.routes.draw do
-  root "dashboard#index"
+  # The landing page (the showcase) sits at "/"; the live board is at /board.
+  root "landing#show"
+  get "board", to: "dashboard#index", as: :board
 
   get "analyze", to: "analyze#index"
   get "polling", to: "polling#show"

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite --port 5180",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 5181"
+    "preview": "vite preview --port 5181",
+    "build:app": "tsc --noEmit && VITE_BOARD_URL=/board VITE_SITE_URL=${VITE_SITE_URL:-https://rexcheck.anasqumhiyeh.dev} vite build"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -13,5 +14,6 @@
     "typescript": "^7.1.2",
     "vite": "^7.3.8",
     "wrangler": "^4.176.0"
-  }
+  },
+  "packageManager": "pnpm@10.28.0"
 }

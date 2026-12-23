@@ -4,7 +4,7 @@
 # subscriber reaches through the link with their token in it.
 class AlertSubscriptionsController < ApplicationController
   rate_limit to: 10, within: 1.minute, only: [ :create, :test ],
-             with: -> { redirect_back fallback_location: root_path, alert: "Too many requests. Try again in a minute." }
+             with: -> { redirect_back fallback_location: board_path, alert: "Too many requests. Try again in a minute." }
 
   before_action :load_subscription, only: [ :show, :destroy, :test ]
 

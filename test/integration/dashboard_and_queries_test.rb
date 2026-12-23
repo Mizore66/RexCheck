@@ -16,7 +16,7 @@ class DashboardAndQueriesTest < ActionDispatch::IntegrationTest
     record_observation!(fresh, observed_at: @now, score: 80, reserve: 80_000)
 
     travel_to @now + 30 do
-      get "/"
+      get "/board"
     end
     assert_response :success
     assert_match "NO DATA", response.body
@@ -29,21 +29,21 @@ class DashboardAndQueriesTest < ActionDispatch::IntegrationTest
 
   test "latest scan reads stay bounded from 1 pool to 50 pools" do
     create_network_pools(1, networks: ["eth"])
-    one = query_count { get "/" }
+    one = query_count { get "/board" }
     PoolScan.delete_all
     Pool.delete_all
     create_network_pools(50, networks: ["eth"])
-    many = query_count { get "/" }
+    many = query_count { get "/board" }
     assert_operator many - one, :<=, 3, "query counts one=#{one} many=#{many}"
   end
 
   test "network count does not add a query per network" do
     create_network_pools(4, networks: ["eth"])
-    one_network = query_count { get "/" }
+    one_network = query_count { get "/board" }
     PoolScan.delete_all
     Pool.delete_all
     create_network_pools(4, networks: %w[eth base solana arbitrum])
-    four_networks = query_count { get "/" }
+    four_networks = query_count { get "/board" }
     assert_operator (four_networks - one_network).abs, :<=, 2, "queries one_network=#{one_network} four=#{four_networks}"
   end
 

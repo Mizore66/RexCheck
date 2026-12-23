@@ -54,7 +54,7 @@ test("reviewer demo of expiry, recovery, and the token page", async ({ page }) =
   const address = freshPool.address;
   await page.clock.install({ time: new Date(fixtures.times.open) });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/board");
   const freshRow = pool(page, "pool-live", "eth", address);
   await expect(freshRow.first()).toContainText("SAFE");
   await expect(freshRow.getByTestId("demo-label")).toBeVisible();
@@ -73,7 +73,7 @@ test("reviewer demo of expiry, recovery, and the token page", async ({ page }) =
   await expect(page.locator("body")).toContainText('"recommendation":null');
   await page.waitForTimeout(holdMs);
   await page.clock.setFixedTime(new Date(fixtures.times.open));
-  await page.goto("/");
+  await page.goto("/board");
   await expect(freshRow.first()).toContainText("SAFE");
 
   writeClock(fixtures.times.fresh_expires_at);
@@ -125,7 +125,7 @@ test("reviewer demo of expiry, recovery, and the token page", async ({ page }) =
   await shot(page, "token-fresh.png");
   await page.waitForTimeout(holdMs);
 
-  await page.goto("/");
+  await page.goto("/board");
   await expect(freshRow.first()).toContainText("SAFE");
   await shot(page, "desktop-recovered.png");
   await page.setViewportSize({ width: 390, height: 844 });

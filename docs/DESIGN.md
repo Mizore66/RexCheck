@@ -98,3 +98,21 @@ The pages are for someone deciding whether to trade, not for whoever operates Re
 - Shown: pool name, network by its common name (Ethereum, not `eth`), score, status, advice (trade with caution, monitor closely, do not trade), risk flags in plain words, time left, 24-hour volume, liquidity, and a "Refresh delayed" tag when refreshes are failing.
 - Not shown: raw pool addresses (the pool name links to the pool's own page, which links on to GeckoTerminal, where the address is; a pool with no name gets a short form such as `Pool 0x1a2b…9f3c`), the server clock, UTC expiry times for current readings (the countdown says it; screen readers still get the time), raw flag codes, raw refresh error text (kept as a hover title), the ingestion history log, and API endpoint paths. Agents use the API and its docs, not these pages.
 - Tests find a pool by `data-pool-key` (network and address), never by printed text.
+
+## December 2026: one design with the landing page
+
+The showcase site (`showcase/site`) is now the app's landing page at `/`, and the live board moved to `/board`. The dashboard, token, pool and alert pages were restyled to follow the showcase's rules, so the product reads as one thing from the first scroll to the last table.
+
+What carried over from the showcase:
+
+- **Square edges.** Every radius is 2px. Pills, rounded cards and soft shadows are gone; hairlines do the separating.
+- **Editorial sections, not boxed cards.** Sections run full width on the chalk ground, split by hairlines. Each heading follows the showcase's pattern: a numbered (`01`, `02` …), expanded, heavy headline on the left, with its one line and its action on the right.
+- **The verdict is a filled word.** Status pills became the showcase's chips: SAFE, WARNING and DANGER in their colour with ink text, STALE as the hatch, NO DATA as an outline. Verdict colours still appear nowhere else.
+- **Two typefaces, two jobs.** Archivo expanded and heavy for headlines, numerals and verdict words. IBM Plex Mono, small and uppercase, for labels, column heads, times and network tags, the way financial terminals and Linear's tables keep data apart from prose.
+- **The shelf-life bar** is the showcase's 3px rule; stale turns it into the hatch.
+- **Chrome.** A sticky header with the square mark that fills like a reading, plain text nav with an underline for the current page, and one primary action (Check a token). Buttons fill from the bottom on hover. The footer is the showcase's ink field, with the wordmark half drained.
+- **Underlined tabs** replaced the segmented control in the pool explorer.
+
+References for this pass: the showcase itself; Linear's 2024 and 2025 interface refreshes ("structure should be felt, not seen": fewer, quieter dividers and a main area that outranks the chrome); and the Swiss or International Typographic Style (a grid, left-aligned ragged text, hierarchy from size and weight rather than decoration).
+
+Before and after screenshots are in [docs/redesign](redesign/).

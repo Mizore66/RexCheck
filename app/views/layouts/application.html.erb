@@ -26,24 +26,24 @@
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="topbar">
-    <a class="wordmark" href="<%= root_path %>" translate="no">
-      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <path d="M16 3.5A12.5 12.5 0 1 1 5.2 9.7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="M10.5 16.5l4 4 7.5-9" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+    <a class="wordmark" href="<%= root_path %>" translate="no" aria-label="RexCheck home">
+      <i aria-hidden="true"></i>
       <span>RexCheck</span>
     </a>
 
     <nav class="nav" aria-label="Main">
-      <%= link_to "Pools", root_path, "aria-current": (current_page?(root_path) ? "page" : nil) %>
+      <%= link_to "Board", board_path, "aria-current": (current_page?(board_path) ? "page" : nil) %>
       <%= link_to "Tokens", analyze_path, "aria-current": (current_page?(analyze_path) ? "page" : nil) %>
       <%= link_to "Alerts", alerts_path, "aria-current": (current_page?(alerts_path) ? "page" : nil) %>
     </nav>
 
+    <div class="topbar__end">
+    <%= link_to analyze_path, class: "btn btn--small topbar__cta" do %>Check a token<svg class="ar" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg><% end %>
     <button type="button" class="theme-toggle" data-controller="theme" data-action="theme#toggle" aria-label="Switch color theme">
       <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
       <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
     </button>
+    </div>
   </header>
 
   <main id="main" class="page" tabindex="-1">
@@ -54,7 +54,20 @@
   </main>
 
   <footer class="colophon">
-    <p>Market data from GeckoTerminal. Scores are a risk signal, not financial advice.</p>
+    <div class="colophon__top">
+      <p class="colophon__say">Every reading expires.<span>Check before you swap.</span></p>
+      <nav class="colophon__nav" aria-label="Footer">
+        <%= link_to "Board", board_path %>
+        <%= link_to "Tokens", analyze_path %>
+        <%= link_to "Alerts", alerts_path %>
+        <%= link_to "About RexCheck", root_path %>
+      </nav>
+    </div>
+    <div class="colophon__word" aria-hidden="true" translate="no"><span class="hatch">RexCheck</span><span class="solid">RexCheck</span></div>
+    <div class="colophon__base">
+      <p>Market data from GeckoTerminal. Scores are a risk signal, not financial advice.</p>
+      <p>Eight networks · every reading has a shelf life</p>
+    </div>
   </footer>
 </body>
 </html>

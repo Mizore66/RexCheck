@@ -36,7 +36,7 @@ class PollingDisplayTest < ActionDispatch::IntegrationTest
 
   test "each pool row says how often that pool is checked" do
     publish_scheduler_status
-    travel_to(OBSERVED + 30) { get root_path }
+    travel_to(OBSERVED + 30) { get board_path }
     assert_response :success
 
     assert_includes row(response.body, "BUSY / WETH"), "Checked every 1 min · Busy"
@@ -47,7 +47,7 @@ class PollingDisplayTest < ActionDispatch::IntegrationTest
 
   test "the band and panel explain the cadence and the budget while the scheduler runs" do
     publish_scheduler_status(calls: 4, budget: 5, demand: 3.2)
-    travel_to(OBSERVED + 30) { get root_path }
+    travel_to(OBSERVED + 30) { get board_path }
 
     assert_select "[data-testid=band-cadence]", text: /from every 1 min for busy pools to every 30 min for dormant ones/
     assert_select "[data-testid=polling-calls]", text: "4"
@@ -67,7 +67,7 @@ class PollingDisplayTest < ActionDispatch::IntegrationTest
   end
 
   test "without the scheduler the dashboard says Rails refreshes in rotation" do
-    travel_to(OBSERVED + 30) { get root_path }
+    travel_to(OBSERVED + 30) { get board_path }
     assert_select "[data-testid=polling-fallback]", text: /not running/
     assert_select "[data-testid=band-cadence]", count: 0
     assert_includes response.body, "A reading expires 3 minutes after it is observed."

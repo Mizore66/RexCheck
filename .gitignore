@@ -72,3 +72,4 @@ tmp/pids/*
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+/public/landing
