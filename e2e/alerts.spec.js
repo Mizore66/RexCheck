@@ -129,7 +129,7 @@ test("subscribe by webhook, then a rug alert arrives live and at the receiver", 
     // Open the dashboard and the pool page, then pull the liquidity.
     const dashboard = await browser.newPage()
     await dashboard.clock.install({ time: new Date("2026-06-01T12:01:59Z") })
-    await dashboard.goto("/")
+    await dashboard.goto("/board")
     await expect(dashboard.getByTestId("dashboard-alerts")).toContainText("No alerts yet")
     await page.goto(poolPath)
     await expect(page.locator("[data-controller='history-chart'] svg")).toBeVisible()
@@ -174,8 +174,9 @@ test("alert UI in dark mode uses the dark tokens, and the alerts page filters", 
   await page.goto(poolPath)
 
   const darkLine = await page.locator(".history__panel[data-panel='liquidity'] .history__line").evaluate((el) => getComputedStyle(el).stroke)
-  const darkSheet = await page.locator(".sheet").first().evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(darkSheet).toBe("rgb(18, 22, 74)")
+  // Sections sit straight on the ground, so the ground carries the dark token.
+  const darkGround = await page.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(darkGround).toBe("rgb(10, 14, 51)")
   await page.screenshot({ path: path.join(shots, "alerts-pool-dark.png"), fullPage: true })
 
   // The toggle switches to light; the chart redraws in the light ink.

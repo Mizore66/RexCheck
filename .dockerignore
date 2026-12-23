@@ -13,3 +13,5 @@ vendor/javascript/
 app/assets/builds/
 db/*.sqlite3
 db/*.sqlite3-journal
+**/node_modules
+public/landing/

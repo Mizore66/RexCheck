@@ -1,4 +1,4 @@
-<% content_for :title, "Pools" %>
+<% content_for :title, "Live board" %>
 <div id="dashboard"
      class="stack"
      data-controller="dashboard freshness"
@@ -12,7 +12,7 @@
         <h2 class="h2" id="alerts-title">Live alerts</h2>
         <p class="lede">Sudden liquidity drops, sharp price moves, and pools that stop trading.</p>
       </div>
-      <%= link_to "All alerts", alerts_path, class: "chip" %>
+      <%= link_to "All alerts", alerts_path, class: "x-link" %>
     </div>
     <div class="sheet__body">
       <%= render "alerts/feed", alerts: @alerts, short: true %>

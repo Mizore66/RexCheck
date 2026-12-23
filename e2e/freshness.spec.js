@@ -59,7 +59,7 @@ test.beforeEach(() => {
 test("open page expires without a reload and recovers from a real update", async ({ page, request }) => {
   await page.clock.install({ time: new Date("2026-06-01T12:01:59Z") });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/board");
   const ethRow = pool(page, "pool-live", "eth", address);
   await expect(ethRow.first()).toContainText("SAFE");
   await page.screenshot({ path: path.join(shots, "fresh.png") });
@@ -148,7 +148,7 @@ test("a missed broadcast is picked up when the page reconnects", async ({ page }
   await page.clock.install({ time: new Date("2026-06-01T12:02:00Z") });
   writeClock("2026-06-01T12:02:00Z");
   await page.routeWebSocket(/cable/, (socket) => socket.close());
-  await page.goto("/");
+  await page.goto("/board");
   const ethRow = pool(page, "pool-live", "eth", address);
   await expect(ethRow.first()).toContainText("STALE");
   writeClock("2026-06-01T12:02:10Z");
@@ -163,7 +163,7 @@ test("a missed broadcast is picked up when the page reconnects", async ({ page }
 test("main fixtures show fresh, stale, unavailable, demo, and a new pool", async ({ page, request }) => {
   await page.clock.install({ time: new Date(fixtures.times.open) });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/board");
 
   const freshRow = pool(page, "pool-live", "eth", address);
   await expect(freshRow.first()).toContainText("SAFE");
@@ -199,7 +199,7 @@ test("narrow viewport shows the same stale state as text", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-06-01T12:02:00Z") });
   writeClock("2026-06-01T12:02:00Z");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/board");
   await expect(page.getByTestId("pool-cards-live")).toBeVisible();
   await expect(pool(page, "pool-card-live", "eth", address).first()).toContainText("STALE");
   await expect(page.getByTestId("pool-card-live").filter({ hasText: missingPool.name })).toContainText("NO DATA");

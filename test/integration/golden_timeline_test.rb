@@ -46,7 +46,7 @@ class GoldenTimelineTest < ActionDispatch::IntegrationTest
       assert_equal "fresh", body["freshness"]
       assert_equal 88, body["health_score"]
       assert_equal "TRADE_WITH_CAUTION", body["recommendation"]
-      get "/"
+      get "/board"
       assert_match "Golden", response.body
       assert_match ">SAFE<", response.body
     end
@@ -69,7 +69,7 @@ class GoldenTimelineTest < ActionDispatch::IntegrationTest
       assert_nil aggregate["recommendation"]
       assert_includes %w[stale unavailable], aggregate["freshness"]
 
-      get "/"
+      get "/board"
       assert_match "STALE", response.body
       refute_match(/Golden[\s\S]{0,180}>SAFE</, response.body)
     end

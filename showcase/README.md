@@ -14,7 +14,7 @@ pnpm dev          # http://localhost:5180
 
 Add `?noloader` to skip the loader. When the site runs on localhost, it also shows "Open the live board" links to the Rails dashboard at http://localhost:3000. Start the dashboard from the repo root first (see [RUNNING.md](../RUNNING.md)). On any other host, those links are hidden, and the page links to RUNNING.md instead.
 
-`pnpm build` writes static files to `site/dist/`. The current preview deploys them as a Cloudflare Worker with `pnpm exec wrangler deploy` (`wrangler.jsonc`), but any static host works.
+`pnpm build` writes static files to `site/dist/`. `pnpm run build:app` builds the same page as the Rails app's landing page instead: assets under `/landing/`, written to `public/landing/`, with the "Live board" links pointing at `/board`. Rails serves it at `/` (`LandingController`), and the Docker image and CI run this build. The current preview deploys them as a Cloudflare Worker with `pnpm exec wrangler deploy` (`wrangler.jsonc`), but any static host works.
 
 ## What's on the page
 

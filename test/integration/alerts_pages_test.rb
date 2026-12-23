@@ -18,7 +18,7 @@ class AlertsPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "the dashboard shows the live alert feed and links pools to their page" do
-    travel_to(T) { get root_path }
+    travel_to(T) { get board_path }
     assert_response :success
     assert_select "[data-testid='dashboard-alerts'] [data-testid='alert-item'][data-alert-kind='liquidity_drop']", 1
     assert_select "a.pool-link[href='/pools/eth/0xAbCpage']"

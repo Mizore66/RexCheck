@@ -209,3 +209,8 @@ main > section { min-height: 100vh; min-height: 100svh; }
   background-size: 12px 12px; background-position: var(--pad) 0;
 }
 [data-tone="ink"] > .x-dots { --dot: rgba(236, 238, 246, .06); }
+
+/* ───────── the way into the live board, when this page sits in front of it ───────── */
+.hd-nav .hd-live { display: inline-flex; align-items: center; gap: 8px; color: var(--nav-hi); font-weight: 600; }
+.hd-live::before { content: ""; width: 7px; height: 7px; background: var(--jade); box-shadow: 0 0 0 0 rgba(20, 184, 134, .6); animation: hd-live 2.4s var(--ease) infinite; }
+@keyframes hd-live { 0% { box-shadow: 0 0 0 0 rgba(20, 184, 134, .55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(20, 184, 134, 0); } }

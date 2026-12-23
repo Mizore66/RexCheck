@@ -66,6 +66,13 @@ jobs:
         run: |
           npm run build
           npm run build:css
+      - name: Build the landing page (showcase)
+        working-directory: showcase/site
+        run: |
+          export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm run build:app
       - name: Prepare test database
         run: bundle exec rails db:test:prepare
       - name: Rails tests

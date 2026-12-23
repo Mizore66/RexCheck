@@ -41,6 +41,14 @@ COPY . .
 RUN npm run build && \
     npm run build:css
 
+# The landing page: the showcase site (showcase/site), built into public/landing
+# and served by Rails at "/".
+RUN COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack enable && \
+    cd showcase/site && \
+    pnpm install --frozen-lockfile && \
+    pnpm run build:app && \
+    rm -rf node_modules
+
 # Precompile assets
 RUN SECRET_KEY_BASE=placeholder_for_precompile \
     RAILS_ENV=production \

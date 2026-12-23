@@ -33,7 +33,7 @@ test.afterEach(() => rails("clear"));
 test("pools show their cadence and the panel follows the scheduler live", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-06-01T12:01:59Z") });
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await page.goto("/board");
 
   const busy = page.locator("[data-testid='pool-live'][data-pool-key='eth:0xe2ebusy']");
   const sleepy = page.locator("[data-testid='pool-live'][data-pool-key='eth:0xe2edormant']");
@@ -68,7 +68,7 @@ test("pools show their cadence and the panel follows the scheduler live", async 
 
 test("the cadence label fits a narrow card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/board");
   const card = page.locator("[data-testid='pool-card-live'][data-pool-key='eth:0xe2edormant']");
   const label = card.getByTestId("cadence");
   await expect(label).toHaveText("Checked every 30 min · Dormant");
